@@ -1,2 +1,2 @@
 # GLO2_CAYOMINE
-Un exemple pour le TD de GL02
+Projet de GL02
