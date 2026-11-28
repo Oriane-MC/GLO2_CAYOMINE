@@ -63,7 +63,7 @@ const doublonNomPrenomEntreprise = new Prospect(
 
 
 
-/* ENLEVER LES COMMENTAIRES POUR TESTER LA FONCTION ANALYSERDOUBLONS
+
 
 const listeProspects = [alberti, smith, doublonNomPrenomEntreprise]; // notre tableau de fiches propspect
 
@@ -73,4 +73,3 @@ console.log("Fiches uniques :", resultats.uniques); // on affiche les fiches uni
 console.log("Fiches doublons :", resultats.doublons); // on affiche les fiches doublons
 
 
-*/
