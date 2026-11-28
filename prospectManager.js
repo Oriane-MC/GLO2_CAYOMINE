@@ -35,7 +35,7 @@ const memeNom = p1.nom.toLowerCase() === p2.nom.toLowerCase();
 const memePrenom = p1.prenom.toLowerCase() === p2.prenom.toLowerCase();
 const memeEntreprise = p1.entreprise.toLowerCase() === p2.entreprise.toLowerCase();
 
-if(memeNom && memePrenom && memeEntreprise){ //on verifie que les informations sont non vide et ensuite les conditions
+if(memeNom && memePrenom && memeEntreprise){    //on verifie que les informations sont non vide et ensuite les conditions
     return true;
 }
 return false; // les deux fiches sont bien distincts
@@ -49,6 +49,48 @@ return false; // les deux fiches sont bien distincts
 module.exports =  sontDoublons ; // pour pouvoir utiliser la fonction dans d'autres fichiers comme testManager.js, on l'exporte avec module.exports
 
 
-/* Pour completer EF03, il que l'on puisse scanner un tableau de fiches prospect 
+/* Pour completer EF03, il faut que l'on puisse scanner un tableau de fiches prospect 
 et qui renverra deux tableaux, l'un avec les fiches qui n'ont pas de doublons
 et l'autre avec les fiches qui ont des doublons donc des paires de fiches. */
+
+
+/*
+ * EF03 : analyse une liste de fiches prospects pour séparer les fiches uniques des groupes de doublons
+ * 
+ 
+ * @param {Prospect[]} listeProspects - Tableau de fiches Prospect à analyser
+ * @returns {{ uniques: Prospect[], doublons: Prospect[][] }}
+*/
+
+
+function analyserDoublons(listeProspects) {
+    const uniques = []; // notre liste de fiches uniques
+    const doublons = []; // notre liste de groupes de fiches doublons (une liste de groupe de fiches doublons)
+    const dejaTraite = new Array(listeProspects.length).fill(false); // notre liste qui traite si une fiche a deja ete traite pour eviter de la traiter deux fois, de  meme taille que la liste de fiches prospects, initialisee a false pour toutes les fiches 
+
+    for (let i = 0; i < listeProspects.length; i++) { // on parcourt la liste de fiches prospects cible
+        if (dejaTraite[i]) {
+            continue;
+        }
+
+        const groupe = [listeProspects[i]];
+        dejaTraite[i] = true;
+
+        for (let j = i + 1; j < listeProspects.length; j++) {     // on parcourt la lise juste apres la fiche cible pour eviter de comparer deux fois les memes fiches
+            if (!dejaTraite[j] && sontDoublons(listeProspects[i], listeProspects[j])) {     // on regarde si la fiche j n'a pas deja ete traite et si elle est un doublon de la fiche i
+                groupe.push(listeProspects[j]);    // si c'est le cas, on l'ajoute au groupe de la fiche i car on a trouve un doublon
+                dejaTraite[j] = true;    // on met la fiche j comme deja traitee pour ne pas la traiter deux fois
+            }
+        }
+// ici, on fait le tri entre les groupe de fiches uniques et les groupes de fiches doublons en les ajoutants dans leurs tableaux respectifs, si le groupe ne contient qu'une seule fiche, c'est une fiche unique, sinon c'est un groupe de fiches doublons
+        if (groupe.length === 1) { 
+            uniques.push(groupe[0]);
+        } else {
+            doublons.push(groupe);
+        }
+    }
+
+    return {uniques, doublons} ; // on renvoie les deux liste (fiches unique et groupes de fiches doublons) pour les tester dans testManager.js
+}
+
+module.exports = analyserDoublons ;

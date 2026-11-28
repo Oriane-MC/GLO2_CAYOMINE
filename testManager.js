@@ -1,6 +1,6 @@
 const Prospect = require ('./oriane.js'); // on importe la classe Prospect depuis le fichier oriane.js
 const sontDoublons = require ('./prospectManager.js'); // on fait de meme pour la fonction sontDoublons 
-
+const analyserDoublons = require ('./prospectManager.js'); // on fait de meme pour la fonction analyserDoublons
 
 const alberti = new Prospect( // on definit un objet prospect avec les informations de la fiche prospect d'Alexandre Alberti
     "Boissons et fontaine à eau",
@@ -35,6 +35,44 @@ const doublonParEmail = new Prospect( // on definit un objet prospect qui est un
   );
 
 
+/* ENLEVER LES COMMENTAIRES POUR TESTER LA FONCTION SONTDOUBLONS
+
+
 console.log("Fiches identiques :" , sontDoublons(alberti,smith));
 
 console.log("Doublon par email :" , sontDoublons(alberti,doublonParEmail));
+
+*/
+
+const doublonParTel = new Prospect(
+    "Boissons et fontaine à eau",
+    "Autre",
+    "Nom",
+    "AutreBoite",
+    "",
+    "++330102030405"
+  );
+
+const doublonNomPrenomEntreprise = new Prospect(
+  "Boissons et fontaine à eau",
+  "Smith",
+  "Dan",
+  "Sodexim",
+  "tecnicien",
+  "samilton@centre.fr",
+  "++440733338291"
+);
+
+
+
+/* ENLEVER LES COMMENTAIRES POUR TESTER LA FONCTION ANALYSERDOUBLONS
+
+const listeProspects = [alberti, smith, doublonNomPrenomEntreprise]; // notre tableau de fiches propspect
+
+const resultats = analyserDoublons(listeProspects); // on appelle la fonction analyserDoublons avec notre tableau de fiches prospects
+
+console.log("Fiches uniques :", resultats.uniques); // on affiche les fiches uniques
+console.log("Fiches doublons :", resultats.doublons); // on affiche les fiches doublons
+
+
+*/
