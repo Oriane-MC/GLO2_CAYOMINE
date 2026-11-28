@@ -1,4 +1,4 @@
-const Prospect = require ('./oriane.js'); // on importe la classe Prospect depuis le fichier oriane.js
+const Prospect = require ('./prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
 const sontDoublons = require ('./prospectManager.js'); // on fait de meme pour la fonction sontDoublons 
 const analyserDoublons = require ('./prospectManager.js'); // on fait de meme pour la fonction analyserDoublons
 

@@ -1,4 +1,4 @@
-const Prospect = require('./oriane.js');
+const Prospect = require('./prospect.js');
 
 /** EF03 : la detection des doublons.
 2 objets Propspect p1 et p2 sont des doublons
