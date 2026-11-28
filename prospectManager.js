@@ -6,8 +6,8 @@ si au moins un des 3 criteres sont verifer:
 
 
 1-meme email
-2-meme telephone
-3-meme(nom,prenom) et entreprise
+2-meme telephone, au minimum un numero de telephone identique
+3-meme(nom,prenom,entreprise)
 
 @param Prospect p1 // une fiche prospect
 @param Prospect p2 // une autre fiche prospect
@@ -89,7 +89,6 @@ function analyserDoublons(listeProspects) {
     return { uniques, doublons }; // on renvoie les deux liste (fiches unique et groupes de fiches doublons) pour les tester dans testManager.js
 }
 
-module.exports = { sontDoublons, analyserDoublons } ; //on exporte un objet contenant les deux fonctions 
 
 
 
@@ -97,6 +96,47 @@ module.exports = { sontDoublons, analyserDoublons } ; //on exporte un objet cont
 Ici l'objectif est à partir d'un groupe de fiches doublons de fusionner les informations pour n'avoir qu'une seule fiche prospect.
 On va donc créer une fonction qui prend en parametre un groupe de fiches doublons et qui renvoie une seule fiche prospect fusionnée.
 */
+
+
+/*
+  EF02 : Repère les champs simples qui ont plusieurs valeurs différentes dans un groupe de doublons.
+  @param {Prospect[]} groupe - Un groupe de fiches doublons
+  @returns {Object} Un objet listant uniquement les champs en conflit (ex: { fonction: ["Développeur", "Chef de projet"] })
+
+ */
+
+
+function detecterConflits(groupe) {
+    const champsSimples = ["domaine", "nom", "prenom", "entreprise", "fonction", "email"];
+    const conflits = {};
+
+    for (const champ of champsSimples) {
+        const valeursDistinctes = [];
+
+        for (const p of groupe) {
+            // On ignore les champs vides ou composés uniquement d'espaces
+            if (p[champ] && p[champ].trim() !== "") {
+                const valeurPropre = p[champ].trim();
+
+                // On ajoute la valeur seulement si on ne l'a pas déjà vue dans ce groupe
+                if (!valeursDistinctes.includes(valeurPropre)) {
+                    valeursDistinctes.push(valeurPropre); //ajout de notre champ distinct dans 
+                }
+            }
+        }
+
+        // S'il y a strictement plus d'une valeur différente, il y a un conflit à arbitrer
+        if (valeursDistinctes.length > 1) {
+            conflits[champ] = valeursDistinctes;
+        }
+    }
+
+    return conflits; // on renvoie l'objet conflit qui contient seulement les champs en conflits d'un groupe de fiches de prospect doublons, avec les valeurs pour chaque champ 
+}
+
+
+
+module.exports = { sontDoublons, analyserDoublons, detecterConflits } ; //on exporte un objet contenant les trois fonctions 
 
 
 
