@@ -48,13 +48,8 @@ baseProspectParser.prototype.tokenizeLines = function(data) {
 // Point d'entrée : découpe le texte en lignes puis applique la règle ABNF "baseprospect"
 baseProspectParser.prototype.parse = function(data) {
 	const lines = this.tokenizeLines(data);
-	if (this.showTokenize) {
-		console.log(lines);
-	}
 	this.baseprospect(lines);
 };
-
-
 
 // Enregistre une erreur bloquante avec le fichier et la ligne concernée
 //***************** rajouté l'incrementation du nb d'erreurs + à revoir *************************/
@@ -80,12 +75,15 @@ baseProspectParser.prototype.isValidDomain = function(domainName) {
 	return VALID_DOMAINS.includes(domainName);
 };
 
+baseProspectParser.prototype.next = function(input) { 
+	return input.shift(); 
+};
 
 // Règle ABNF : baseprospect = 1*bloc-domaine fin
 baseProspectParser.prototype.baseprospect = function(input) {
 	let hasDomain = false;
 
-	while (input.length > 0 && input[0] !== 'END') {
+	while (input.length > 0 && input[0].text !== 'END') {
 		if (this.blocDomaine(input)) {
 			hasDomain = true;
 		} else {
@@ -102,15 +100,16 @@ baseProspectParser.prototype.baseprospect = function(input) {
 
 // Règle ABNF : fin = "END" [NL]
 baseProspectParser.prototype.fin = function(input) {
-	if (input.length === 0 || input[0] !== 'END') {
-		this.addError(0, 'Règle fin : mot-clé "END" attendu en fin de fichier');
+	if (input.length === 0 || input[0].text !== 'END') {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Règle fin : mot-clé "END" attendu en fin de fichier');
 		return false;
 	}
 
 	this.next(input);
 
 	if (input.length > 0) {
-		this.addError(0, 'Règle fin : contenu inattendu après "END"');
+		this.addError(input[0].lineNumber, 'Règle fin : contenu inattendu après "END"');
 		return false;
 	}
 
@@ -123,7 +122,7 @@ baseProspectParser.prototype.blocDomaine = function(input) {
 		return false;
 	}
 
-	while (input.length > 0 && !input[0].startsWith('### Domaine : ') && input[0] !== 'END') {
+	while (input.length > 0 && !input[0].text.startsWith('### Domaine : ') && input[0].text !== 'END') {
 		if (!this.prospect(input)) {
 			break;
 		}
@@ -135,15 +134,15 @@ baseProspectParser.prototype.blocDomaine = function(input) {
 // Règle ABNF : entete-domaine = "###" SP "Domaine" SEP domaine NL
 baseProspectParser.prototype.enteteDomaine = function(input) {
 	const prefix = '### Domaine : ';
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
 		return false;
 	}
 
 	const current = this.next(input);
-	const domainName = current.slice(prefix.length);
+	const domainName = current.text.slice(prefix.length);
 
 	if (!this.isValidDomain(domainName)) {
-		this.addError(0, `Domaine invalide : "${domainName}"`);
+		this.addError(current.lineNumber, `Domaine invalide : "${domainName}"`);
 	}
 
 	return true;
@@ -171,7 +170,7 @@ baseProspectParser.prototype.prospect = function(input) {
 	this.champEmail(input);
 	this.champTel1(input);
 
-	if (input.length > 0 && input[0].startsWith('Téléphone2 : ')) {
+	if (input.length > 0 && input[0].text.startsWith('Téléphone2 : ')) {
 		this.champTel2(input);
 	}
 
@@ -183,15 +182,15 @@ baseProspectParser.prototype.prospect = function(input) {
 baseProspectParser.prototype.champNom = function(input) {
 	const prefix = 'Nom : ';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
 		return false;
 	}
 
 	const parts = this.next(input);
-	const value = parts.slice(prefix.length);
+	const value = parts.text.slice(prefix.length);
 
 	if (!this.isValidTexte(value)) {
-		this.addError(0, `Champ Nom invalide : "${value}"`);
+		this.addError(parts.lineNumber, `Champ Nom invalide : "${value}"`);
 	}
 
 	return true;
@@ -201,16 +200,17 @@ baseProspectParser.prototype.champNom = function(input) {
 baseProspectParser.prototype.champPrenom = function(input) {
 	const prefix = 'Prénom : ';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
-		this.addError(0, 'Champ Prénom manquant ou mal étiqueté');
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Champ Prénom manquant ou mal étiqueté');
 		return false;
 	}
 
 	const parts = this.next(input);
-	const value = parts.slice(prefix.length);
+	const value = parts.text.slice(prefix.length);
 
 	if (!this.isValidTexte(value)) {
-		this.addError(0, `Champ Prénom invalide : "${value}"`);
+		this.addError(parts.lineNumber, `Champ Prénom invalide : "${value}"`);
 	}
 
 	return true;
@@ -220,16 +220,17 @@ baseProspectParser.prototype.champPrenom = function(input) {
 baseProspectParser.prototype.champEntreprise = function(input) {
 	const prefix = 'Entreprise : ';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
-		this.addError(0, 'Champ Entreprise manquant ou mal étiqueté');
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Champ Entreprise manquant ou mal étiqueté');
 		return false;
 	}
 
 	const parts = this.next(input);
-	const value = parts.slice(prefix.length);
+	const value = parts.text.slice(prefix.length);
 
 	if (!this.isValidTexte(value)) {
-		this.addError(0, `Champ Entreprise invalide : "${value}"`);
+		this.addError(parts.lineNumber, `Champ Entreprise invalide : "${value}"`);
 	}
 
 	return true;
@@ -239,16 +240,17 @@ baseProspectParser.prototype.champEntreprise = function(input) {
 baseProspectParser.prototype.champFonction = function(input) {
 	const prefix = 'Fonction : ';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
-		this.addError(0, 'Champ Fonction manquant ou mal étiqueté');
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Champ Fonction manquant ou mal étiqueté');
 		return false;
 	}
 
 	const parts = this.next(input);
-	const value = parts.slice(prefix.length);
+	const value = parts.text.slice(prefix.length);
 
 	if (!this.isValidTexte(value)) {
-		this.addError(0, `Champ Fonction invalide : "${value}"`);
+		this.addError(parts.lineNumber, `Champ Fonction invalide : "${value}"`);
 	}
 
 	return true;
@@ -258,16 +260,17 @@ baseProspectParser.prototype.champFonction = function(input) {
 baseProspectParser.prototype.champEmail = function(input) {
 	const prefix = 'Email : ';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
-		this.addError(0, 'Champ Email manquant ou mal étiqueté');
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Champ Email manquant ou mal étiqueté');
 		return false;
 	}
 
 	const parts = this.next(input);
-	const value = parts.slice(prefix.length);
+	const value = parts.text.slice(prefix.length);
 
 	if (!this.isValidEmail(value)) {
-		this.addError(0, `Champ Email invalide : "${value}"`);
+		this.addError(parts.lineNumber, `Champ Email invalide : "${value}"`);
 	}
 
 	return true;
@@ -277,16 +280,17 @@ baseProspectParser.prototype.champEmail = function(input) {
 baseProspectParser.prototype.champTel1 = function(input) {
 	const prefix = 'Téléphone1 : ';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
-		this.addError(0, 'Champ Téléphone1 manquant ou mal étiqueté');
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Champ Téléphone1 manquant ou mal étiqueté');
 		return false;
 	}
 
 	const parts = this.next(input);
-	const value = parts.slice(prefix.length);
+	const value = parts.text.slice(prefix.length);
 
 	if (!this.isValidTelephone(value)) {
-		this.addError(0, `Champ Téléphone1 invalide : "${value}"`);
+		this.addError(parts.lineNumber, `Champ Téléphone1 invalide : "${value}"`);
 	}
 
 	return true;
@@ -296,18 +300,19 @@ baseProspectParser.prototype.champTel1 = function(input) {
 baseProspectParser.prototype.champTel2 = function(input) {
 	const prefix = 'Téléphone2 :';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
-		this.addError(0, 'Champ Téléphone2 manquant ou mal étiqueté');
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Champ Téléphone2 manquant ou mal étiqueté');
 		return false;
 	}
 
 	const parts = this.next(input);
-	const value = parts.slice(prefix.length);
+	let value = parts.text.slice(prefix.length);
 
 	if (value.length > 0) {
 		value = value.trim();
 		if (!this.isValidTelephone(value)) {
-			this.addError(0, `Champ Téléphone2 invalide : "${value}"`);
+			this.addError(parts.lineNumber, `Champ Téléphone2 invalide : "${value}"`);
 		}
 	}
 
@@ -318,18 +323,19 @@ baseProspectParser.prototype.champTel2 = function(input) {
 baseProspectParser.prototype.champRemarque = function(input) {
 	const prefix = 'Remarque :';
 
-	if (input.length === 0 || !input[0].startsWith(prefix)) {
-		this.addError(0, 'Champ Remarque manquant ou mal étiqueté');
+	if (input.length === 0 || !input[0].text.startsWith(prefix)) {
+		const line = input.length > 0 ? input[0].lineNumber : 0;
+		this.addError(line, 'Champ Remarque manquant ou mal étiqueté');
 		return false;
 	}
 
 	const parts = this.next(input);
-	let value = parts.slice(prefix.length);
+	let value = parts.text.slice(prefix.length);
     
     if (value.length>0) { 
         value = value.trim(); // Supprime les espaces en début et fin de remarque
 	    if (!this.isValidRemarque(value)) {
-		    this.addError(0, `Champ Remarque invalide : "${value}"`);
+		    this.addError(parts.lineNumber, `Champ Remarque invalide : "${value}"`);
 	    }
     } 
 
@@ -387,8 +393,59 @@ baseProspectParser.prototype.isValidTelephone = function(value) {
 	return matched !== null;
 };
 
-baseProspectParser.prototype.isValidRemarque = function(value) { 
-    //*************** A FAIRE ********************** */
+// Règle ABNF :
+// remarque = note *(";" *SP note)
+// note = date SP ("-" / ":") SP texte-note
+// date = jour "/" mois "/" annee
+// jour = "0" %x31-39 / %x31-32 DIGIT / "3" %x30-31
+// mois = "0" %x31-39 / "1" %x30-32
+// annee = 2DIGIT
+// texte-note = car-note *(car-note / SP)
+// car-note = %x21-3A / %x3C-7E / utf8-non-ascii
+baseProspectParser.prototype.isValidRemarque = function(value) {
+	if (typeof value !== 'string') {
+		return false;
+	}
+
+	//si remarque vide 
+	if (value.length === 0) {
+		return true;
+	}
+
+	const notes = value.split(';');
+	for (let i = 0; i < notes.length; i++) {
+		let note = notes[i];
+
+		// Supprime les possibles espaces au debut uniquement sur les notes suivant un ";" (i > 0)
+		if (i > 0) {
+			note = note.replace(/^ +/, '');
+		}
+
+		let matched;
+		if (!(matched = note.match(/^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/([0-9]{2}) [-:] (.+)$/))) {
+			return false;
+		}
+
+		const texteNote = matched[4];
+		let hasNonSpace = false;
+		for (const ch of texteNote) {
+			if (ch === ' ') {
+				continue;
+			}
+			const code = ch.codePointAt(0);
+			const isAllowed = (code >= 0x21 && code <= 0x3A) || (code >= 0x3C && code <= 0x7E) || (code >= 0xA0 && code <= 0xD7FF) || (code >= 0xE000 && code <= 0x10FFFF);
+			if (!isAllowed) {
+				return false;
+			}
+			hasNonSpace = true;
+		}
+
+		if (!hasNonSpace) {
+			return false;
+		}
+	}
+
+	return true;
 };
 
 // Règle ABNF :

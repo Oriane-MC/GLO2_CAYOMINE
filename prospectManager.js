@@ -15,25 +15,25 @@ si au moins un des 3 criteres sont verifer:
 
 */
 
-function sontDoublons(p1,p2){
-    if (p1.email && p2.email && p1.email.trim().toLowerCase() === p2.email.trim().toLowerCase()){ //on verifie que les emails sont non vide et ensuite si ils sont identiques en ignorant les espaces (trim()) et les majuscule (toLowerCase())
+function sontDoublons(p1, p2) {
+    if (p1.email && p2.email && p1.email.trim().toLowerCase() === p2.email.trim().toLowerCase()) { //on verifie que les emails sont non vide et ensuite si ils sont identiques en ignorant les espaces (trim()) et les majuscule (toLowerCase())
         return true //on sort de la fonction, si on au moins un email identique, on a trouve un critere de doublon
     }
 
 
 
-const telsp1 = [p1.tel1, p1.tel2].filter(Boolean).map(t => t.replace(/[\s.-]/g, "")); //on parcourt le tableau de chaine et on ne garde que les chaine qui ne renvoie pas false, c'est à dire qui ne font pas partie des 8 valeurs définit comme falsy par Boolean()
-const telsp2 = [p2.tel1, p2.tel2].filter(Boolean).map(t => t.replace(/[\s.-]/g, "")); 
-const telcommun = telsp1.some(tel => telsp2.includes(tel)); //on verifie si au moin un numero de telephone dans p1 est dans p2, si c'est vrai .some() renvoie true
-if(telcommun){
-    return true; // on sort de la fonction, on a trouve un critere
-}
+    const telsp1 = [p1.tel1, p1.tel2].filter(Boolean).map(t => t.replace(/[\s.-]/g, "")); //on parcourt le tableau de chaine et on ne garde que les chaine qui ne renvoie pas false, c'est à dire qui ne font pas partie des 8 valeurs définit comme falsy par Boolean()
+    const telsp2 = [p2.tel1, p2.tel2].filter(Boolean).map(t => t.replace(/[\s.-]/g, ""));
+    const telcommun = telsp1.some(tel => telsp2.includes(tel)); //on verifie si au moin un numero de telephone dans p1 est dans p2, si c'est vrai .some() renvoie true
+    if (telcommun) {
+        return true; // on sort de la fonction, on a trouve un critere
+    }
 
 
-if(p1.nom && p1.prenom && p1.entreprise && p2.nom && p2.prenom && p2.entreprise){ //on verifie que les informations sont non vide et ensuite les conditions
-const memeNom = p1.nom.toLowerCase() === p2.nom.toLowerCase();
-const memePrenom = p1.prenom.toLowerCase() === p2.prenom.toLowerCase();
-const memeEntreprise = p1.entreprise.toLowerCase() === p2.entreprise.toLowerCase();
+    if (p1.nom && p1.prenom && p1.entreprise && p2.nom && p2.prenom && p2.entreprise) { //on verifie que les informations sont non vide et ensuite les conditions
+        const memeNom = p1.nom.toLowerCase() === p2.nom.toLowerCase();
+        const memePrenom = p1.prenom.toLowerCase() === p2.prenom.toLowerCase();
+        const memeEntreprise = p1.entreprise.toLowerCase() === p2.entreprise.toLowerCase();
 
 if(memeNom && memePrenom && memeEntreprise){    //on verifie que les informations sont non vide et ensuite les conditions
     return true;
@@ -78,15 +78,15 @@ function analyserDoublons(listeProspects) {
                 dejaTraite[j] = true;    // on met la fiche j comme deja traitee pour ne pas la traiter deux fois
             }
         }
-// ici, on fait le tri entre les groupe de fiches uniques et les groupes de fiches doublons en les ajoutants dans leurs tableaux respectifs, si le groupe ne contient qu'une seule fiche, c'est une fiche unique, sinon c'est un groupe de fiches doublons
-        if (groupe.length === 1) { 
+        // ici, on fait le tri entre les groupe de fiches uniques et les groupes de fiches doublons en les ajoutants dans leurs tableaux respectifs, si le groupe ne contient qu'une seule fiche, c'est une fiche unique, sinon c'est un groupe de fiches doublons
+        if (groupe.length === 1) {
             uniques.push(groupe[0]);
         } else {
             doublons.push(groupe);
         }
     }
 
-    return {uniques, doublons} ; // on renvoie les deux liste (fiches unique et groupes de fiches doublons) pour les tester dans testManager.js
+    return { uniques, doublons }; // on renvoie les deux liste (fiches unique et groupes de fiches doublons) pour les tester dans testManager.js
 }
 
 module.exports = { sontDoublons, analyserDoublons } ; //on exporte un objet contenant les deux fonctions 
