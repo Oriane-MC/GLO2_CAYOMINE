@@ -57,6 +57,7 @@ baseProspectParser.prototype.parse = function(data) {
 
 
 // Enregistre une erreur bloquante avec le fichier et la ligne concernée
+//***************** rajouté l'incrementation du nb d'erreurs + à revoir *************************/
 baseProspectParser.prototype.addError = function(lineNumber, message) {
 	this.errors.push({
 		file: this.fileName,
@@ -96,7 +97,24 @@ baseProspectParser.prototype.baseprospect = function(input) {
 		this.addError(1, 'Règle baseprospect : au moins un bloc-domaine est attendu');
 	}
 
-	this.expect('END', input);
+	this.fin(input)
+};
+
+// Règle ABNF : fin = "END" [NL]
+baseProspectParser.prototype.fin = function(input) {
+	if (input.length === 0 || input[0] !== 'END') {
+		this.addError(0, 'Règle fin : mot-clé "END" attendu en fin de fichier');
+		return false;
+	}
+
+	this.next(input);
+
+	if (input.length > 0) {
+		this.addError(0, 'Règle fin : contenu inattendu après "END"');
+		return false;
+	}
+
+	return true;
 };
 
 // Règle ABNF : bloc-domaine = entete-domaine *prospect
@@ -276,7 +294,7 @@ baseProspectParser.prototype.champTel1 = function(input) {
 
 // Règle ABNF : champ-tel2 = label-tel "2" SP ":" [SP [telephone]] NL
 baseProspectParser.prototype.champTel2 = function(input) {
-	const prefix = 'Téléphone2 : ';
+	const prefix = 'Téléphone2 :';
 
 	if (input.length === 0 || !input[0].startsWith(prefix)) {
 		this.addError(0, 'Champ Téléphone2 manquant ou mal étiqueté');
@@ -286,8 +304,11 @@ baseProspectParser.prototype.champTel2 = function(input) {
 	const parts = this.next(input);
 	const value = parts.slice(prefix.length);
 
-	if (value.length > 0 && !this.isValidTelephone(value)) {
-		this.addError(0, `Champ Téléphone2 invalide : "${value}"`);
+	if (value.length > 0) {
+		value = value.trim();
+		if (!this.isValidTelephone(value)) {
+			this.addError(0, `Champ Téléphone2 invalide : "${value}"`);
+		}
 	}
 
 	return true;
@@ -314,5 +335,87 @@ baseProspectParser.prototype.champRemarque = function(input) {
 
 	return true;
 };
+
+// Règle ABNF :
+// email = partie-locale "@" domaine-mail
+// partie-locale = 1*car-local *("." 1*car-local)
+// car-local = ALPHA / DIGIT / "_" / "-" / "+"
+// domaine-mail = label-dns 1*("." label-dns)
+// label-dns = (ALPHA / DIGIT) *(ALPHA / DIGIT / "-")
+baseProspectParser.prototype.isValidEmail = function(value) {
+	if (typeof value !== 'string') {
+		return false;
+	}
+
+	const parts = value.split('@');
+	if (parts.length !== 2) {
+		return false;
+	}
+
+	const [localPart, domainMail] = parts;
+	const localSegments = localPart.split('.');
+	if (localSegments.length === 0) {
+		return false;
+	}
+	for (const seg of localSegments) {
+		if (!(matched = seg.match(/^[A-Za-z0-9\_\-+]+$/))) {
+			return false;
+		}
+	}
+
+	const labelsDns = domainMail.split('.');
+	if (labelsDns.length < 2) {
+		return false;
+	}
+	for (const label of labelsDns) {
+		if (!(matched = label.match(/^[A-Za-z0-9][A-Za-z0-9\-]*$/))) {
+			return false;
+		}
+	}
+
+	return true;
+};
+
+// Règle ABNF : telephone = "0" 9DIGIT
+//*********************** reste a gérer la conversion de +33 en 06 ******************** */
+baseProspectParser.prototype.isValidTelephone = function(value) {
+	if (typeof value !== 'string') {
+		return false;
+	}
+
+	const matched = value.match(/^0[0-9]{9}$/);
+	return matched !== null;
+};
+
+baseProspectParser.prototype.isValidRemarque = function(value) { 
+    //*************** A FAIRE ********************** */
+};
+
+// Règle ABNF :
+// texte = car-texte *(car-texte / SP)
+// car-texte = %x21-7E / %xA0-D7FF / %xE000-10FFFF
+baseProspectParser.prototype.isValidTexte = function(value) {
+	if (typeof value !== 'string' || value.length === 0) {
+		return false;
+	}
+
+	let hasCharTexte = false;
+
+	for (const ch of value) {
+		const code = ch.codePointAt(0);
+		if (code === 0x20) {
+			continue;
+		}
+		const isCarTexte = (code >= 0x21 && code <= 0x7E) || (code >= 0xA0 && code <= 0xD7FF) || (code >= 0xE000 && code <= 0x10FFFF);
+		if (!isCarTexte) {
+			return false;
+		}
+		hasCharTexte = true;
+	}
+
+	return hasCharTexte;
+};
+
+
 
 module.exports = baseProspectParser;
