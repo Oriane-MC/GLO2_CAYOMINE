@@ -35,18 +35,14 @@ function sontDoublons(p1, p2) {
         const memePrenom = p1.prenom.toLowerCase() === p2.prenom.toLowerCase();
         const memeEntreprise = p1.entreprise.toLowerCase() === p2.entreprise.toLowerCase();
 
-        if (memeNom && memePrenom && memeEntreprise) {    //on verifie que les informations sont non vide et ensuite les conditions
-            return true;
+if(memeNom && memePrenom && memeEntreprise){    //on verifie que les informations sont non vide et ensuite les conditions
+    return true;
         }
-        return false; // les deux fiches sont bien distincts
     }
 
+return false; // les deux fiches sont bien distincts
 
 }
-
-
-
-module.exports = sontDoublons; // pour pouvoir utiliser la fonction dans d'autres fichiers comme testManager.js, on l'exporte avec module.exports
 
 
 /* Pour completer EF03, il faut que l'on puisse scanner un tableau de fiches prospect 
@@ -93,4 +89,14 @@ function analyserDoublons(listeProspects) {
     return { uniques, doublons }; // on renvoie les deux liste (fiches unique et groupes de fiches doublons) pour les tester dans testManager.js
 }
 
-module.exports = analyserDoublons;
+module.exports = { sontDoublons, analyserDoublons } ; //on exporte un objet contenant les deux fonctions 
+
+
+
+/* Passons maintenant EF01 et EF02 = la fusion des doublons.
+Ici l'objectif est à partir d'un groupe de fiches doublons de fusionner les informations pour n'avoir qu'une seule fiche prospect.
+On va donc créer une fonction qui prend en parametre un groupe de fiches doublons et qui renvoie une seule fiche prospect fusionnée.
+*/
+
+
+
