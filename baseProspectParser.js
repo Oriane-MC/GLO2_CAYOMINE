@@ -62,7 +62,6 @@ baseProspectParser.prototype.parse = function(data) {
 };
 
 // Enregistre une erreur bloquante avec le fichier et la ligne concernée
-//***************** rajouté l'incrementation du nb d'erreurs + à revoir *************************/
 baseProspectParser.prototype.addError = function(lineNumber, message) {
 	this.errors.push({
 		file: this.fileName,
@@ -105,7 +104,7 @@ baseProspectParser.prototype.baseprospect = function(input) {
 		this.addError(1, 'Règle baseprospect : au moins un bloc-domaine est attendu');
 	}
 
-	this.fin(input)
+	this.fin(input);
 };
 
 // Règle ABNF : fin = "END" [NL]
@@ -117,6 +116,10 @@ baseProspectParser.prototype.fin = function(input) {
 	}
 
 	this.next(input);
+
+	if (input.length === 1 && input[0].text === '') {
+		this.next(input);
+	}
 
 	if (input.length > 0) {
 		this.addError(input[0].lineNumber, 'Règle fin : contenu inattendu après "END"');
@@ -379,7 +382,7 @@ baseProspectParser.prototype.champRemarque = function(input) {
     
     if (value.length>0) { 
         value = value.trim(); // Supprime les espaces en début et fin de remarque
-	    if (!this.isValidRemarque(value)) {
+	    if (!this.isValidRemarque(value, parts.lineNumber)) {
 		    this.addError(parts.lineNumber, `Champ Remarque invalide : "${value}"`);
 			return false;
 	    }
@@ -410,6 +413,8 @@ baseProspectParser.prototype.isValidEmail = function(value) {
 	if (localSegments.length === 0) {
 		return false;
 	}
+
+	let matched;
 	for (const seg of localSegments) {
 		if (!(matched = seg.match(/^[A-Za-z0-9\_\-+]+$/))) {
 			return false;
@@ -448,7 +453,7 @@ baseProspectParser.prototype.isValidTelephone = function(value) {
 // annee = 2DIGIT
 // texte-note = car-note *(car-note / SP)
 // car-note = %x21-3A / %x3C-7E / utf8-non-ascii
-baseProspectParser.prototype.isValidRemarque = function(value) {
+baseProspectParser.prototype.isValidRemarque = function(value, lineNumber) {
 	if (typeof value !== 'string') {
 		return false;
 	}
@@ -471,6 +476,10 @@ baseProspectParser.prototype.isValidRemarque = function(value) {
 		if (!(matched = note.match(/^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/([0-9]{2}) [-:] (.+)$/))) {
 			return false;
 		}
+		
+		if (typeof lineNumber === 'number' && !this.isRealDateYY(matched[1], matched[2], matched[3])) {
+			this.addWarning(lineNumber,`Date impossible dans la remarque : "${matched[1]}/${matched[2]}/${matched[3]}"`);
+		}
 
 		const texteNote = matched[4];
 		let hasNonSpace = false;
@@ -492,6 +501,19 @@ baseProspectParser.prototype.isValidRemarque = function(value) {
 	}
 
 	return true;
+};
+
+baseProspectParser.prototype.isRealDateYY = function(dayStr, monthStr, yearStr) {
+	const day = Number(dayStr);
+	const month = Number(monthStr);
+	const year = 2000 + Number(yearStr);
+
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return (
+		date.getUTCFullYear() === year &&
+		date.getUTCMonth() === month - 1 &&
+		date.getUTCDate() === day
+	);
 };
 
 // Règle ABNF :
@@ -518,7 +540,5 @@ baseProspectParser.prototype.isValidTexte = function(value) {
 
 	return hasCharTexte;
 };
-
-
 
 module.exports = baseProspectParser;
