@@ -519,6 +519,4 @@ baseProspectParser.prototype.isValidTexte = function(value) {
 	return hasCharTexte;
 };
 
-
-
 module.exports = baseProspectParser;
