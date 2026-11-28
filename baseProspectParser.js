@@ -387,8 +387,50 @@ baseProspectParser.prototype.isValidTelephone = function(value) {
 	return matched !== null;
 };
 
-baseProspectParser.prototype.isValidRemarque = function(value) { 
-    //*************** A FAIRE ********************** */
+// Règle ABNF :
+// remarque = note *(";" *SP note)
+// note = date SP ("-" / ":") SP texte-note
+// date = jour "/" mois "/" annee
+// jour = "0" %x31-39 / %x31-32 DIGIT / "3" %x30-31
+// mois = "0" %x31-39 / "1" %x30-32
+// annee = 2DIGIT
+// texte-note = car-note *(car-note / SP)
+// car-note = %x21-3A / %x3C-7E / utf8-non-ascii
+baseProspectParser.prototype.isValidRemarque = function(value) {
+	if (typeof value !== 'string') {
+		return false;
+	}
+
+	//si remarque vide 
+	if (value.length === 0) {
+		return true;
+	}
+
+	const notes = value.split(';');
+	for (let i = 0; i < notes.length; i++) {
+		let note = notes[i];
+
+		// Supprime les possibles espaces au debut uniquement sur les notes suivant un ";" (i > 0)
+		if (i > 0) {
+			note = note.replace(/^ +/, '');
+		}
+
+		let matched;
+		if (!(matched = note.match(/^(?:0[1-9]|[12][0-9]|3[01])\/(?:0[1-9]|1[0-2])\/[0-9]{2} (?:-|:) (.+)$/))) {
+			return false;
+		}
+
+		const texteNote = matched[1];
+		if (!(matched = texteNote.match(/^(?:[\x21-\x3A\x3C-\x7E\u00A0-\uD7FF\uE000-\uFFFF]| )*$/))) {
+			return false;
+		}
+
+		if (!(matched = texteNote.match(/[\x21-\x3A\x3C-\x7E\u00A0-\uD7FF\uE000-\uFFFF]/))) {
+			return false;
+		}
+	}
+
+	return true;
 };
 
 // Règle ABNF :
