@@ -12,3 +12,5 @@ const Prospect = function(domaine, nom, prenom, entreprise, fonction, email, tel
 };
 
 module.exports = Prospect;
+
+//Prospect.prototype.nomFonction = function(param) { return  ; }
