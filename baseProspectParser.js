@@ -1,4 +1,4 @@
-const prospect = require('./prospect');
+const Prospect = require('./prospect');
 
 const VALID_DOMAINS = [
 	'Nettoyage de locaux',
@@ -47,8 +47,18 @@ baseProspectParser.prototype.tokenizeLines = function(data) {
 
 // Point d'entrée : découpe le texte en lignes puis applique la règle ABNF "baseprospect"
 baseProspectParser.prototype.parse = function(data) {
+	this.prospects = [];
+	this.errors = [];
+	this.warnings = [];
+
 	const lines = this.tokenizeLines(data);
 	this.baseprospect(lines);
+
+	return {
+		errors: this.errors,
+		warnings: this.warnings,
+		prospects: this.prospects
+	};
 };
 
 // Enregistre une erreur bloquante avec le fichier et la ligne concernée
@@ -118,12 +128,13 @@ baseProspectParser.prototype.fin = function(input) {
 
 // Règle ABNF : bloc-domaine = entete-domaine *prospect
 baseProspectParser.prototype.blocDomaine = function(input) {
-	if (!this.enteteDomaine(input)) {
+	const domainName = this.enteteDomaine(input);
+	if (domainName === false) {
 		return false;
 	}
 
 	while (input.length > 0 && !input[0].text.startsWith('### Domaine : ') && input[0].text !== 'END') {
-		if (!this.prospect(input)) {
+		if (!this.prospect(input,domainName)) {
 			break;
 		}
 	}
@@ -145,7 +156,7 @@ baseProspectParser.prototype.enteteDomaine = function(input) {
 		this.addError(current.lineNumber, `Domaine invalide : "${domainName}"`);
 	}
 
-	return true;
+	return domainName;
 };
 
 // Règle ABNF : prospect      = champ-nom 
@@ -156,25 +167,51 @@ baseProspectParser.prototype.enteteDomaine = function(input) {
 //                              champ-tel1 
 //                              [champ-tel2] 
 //                              champ-remarque
-baseProspectParser.prototype.prospect = function(input) {
+baseProspectParser.prototype.prospect = function(input, domainName) {
     // Vérifie d'abord si la ligne courante démarre bien un prospect (avec "Nom : ")
 	// Si ce n'est pas le cas, on renvoie false pour arrêter la boucle des prospects de ce bloc
-	if (!this.champNom(input)) {
+	const nom = this.champNom(input);
+	if (nom === false) {
 		return false;
 	}
 
-	// On ne met pas de "return false" dessus afin de signaler l'erreur éventuelle mais on continue de lire
-	this.champPrenom(input);
-	this.champEntreprise(input);
-	this.champFonction(input);
-	this.champEmail(input);
-	this.champTel1(input);
+	const prenom = this.champPrenom(input);
+	const entreprise = this.champEntreprise(input);
+	const fonction = this.champFonction(input);
+	const email = this.champEmail(input);
+	const tel1 = this.champTel1(input);
 
-	if (input.length > 0 && input[0].text.startsWith('Téléphone2 : ')) {
-		this.champTel2(input);
+	let tel2 = '';
+	if (input.length > 0 && input[0].text.startsWith('Téléphone2 :')) {
+		tel2 = this.champTel2(input);
 	}
 
-	this.champRemarque(input);
+	const remarque = this.champRemarque(input);
+
+	const isProspectValid =
+		nom !== false &&
+		prenom !== false &&
+		entreprise !== false &&
+		fonction !== false &&
+		email !== false &&
+		tel1 !== false &&
+		tel2 !== false &&
+		remarque !== false;
+
+	if (isProspectValid) {
+		this.prospects.push(new Prospect(
+			domainName,
+			nom,
+			prenom,
+			entreprise,
+			fonction,
+			email,
+			tel1,
+			tel2,
+			remarque
+		));
+	}
+
 	return true;
 };
 
@@ -191,9 +228,10 @@ baseProspectParser.prototype.champNom = function(input) {
 
 	if (!this.isValidTexte(value)) {
 		this.addError(parts.lineNumber, `Champ Nom invalide : "${value}"`);
+		return false;
 	}
 
-	return true;
+	return value;
 };
 
 // Règle ABNF : champ-prenom = "Pr" e-aigu "nom" SEP texte NL
@@ -211,9 +249,10 @@ baseProspectParser.prototype.champPrenom = function(input) {
 
 	if (!this.isValidTexte(value)) {
 		this.addError(parts.lineNumber, `Champ Prénom invalide : "${value}"`);
+		return false;
 	}
 
-	return true;
+	return value;
 };
 
 // Règle ABNF : champ-entreprise = "Entreprise" SEP texte NL
@@ -231,9 +270,10 @@ baseProspectParser.prototype.champEntreprise = function(input) {
 
 	if (!this.isValidTexte(value)) {
 		this.addError(parts.lineNumber, `Champ Entreprise invalide : "${value}"`);
+		return false;
 	}
 
-	return true;
+	return value;
 };
 
 // Règle ABNF : champ-fonction = "Fonction" SEP texte NL
@@ -251,9 +291,10 @@ baseProspectParser.prototype.champFonction = function(input) {
 
 	if (!this.isValidTexte(value)) {
 		this.addError(parts.lineNumber, `Champ Fonction invalide : "${value}"`);
+		return false;
 	}
 
-	return true;
+	return value;
 };
 
 // Règle ABNF : champ-email = "Email" SEP email NL
@@ -271,9 +312,10 @@ baseProspectParser.prototype.champEmail = function(input) {
 
 	if (!this.isValidEmail(value)) {
 		this.addError(parts.lineNumber, `Champ Email invalide : "${value}"`);
+		return false;
 	}
 
-	return true;
+	return value;
 };
 
 // Règle ABNF : champ-tel1 = "T" e-aigu "l" e-aigu "phone1" SEP telephone NL
@@ -291,9 +333,10 @@ baseProspectParser.prototype.champTel1 = function(input) {
 
 	if (!this.isValidTelephone(value)) {
 		this.addError(parts.lineNumber, `Champ Téléphone1 invalide : "${value}"`);
+		return false;
 	}
 
-	return true;
+	return value;
 };
 
 // Règle ABNF : champ-tel2 = label-tel "2" SP ":" [SP [telephone]] NL
@@ -313,10 +356,12 @@ baseProspectParser.prototype.champTel2 = function(input) {
 		value = value.trim();
 		if (!this.isValidTelephone(value)) {
 			this.addError(parts.lineNumber, `Champ Téléphone2 invalide : "${value}"`);
+			return false;
 		}
+		return value;
 	}
 
-	return true;
+	return '';
 };
 
 // Règle ABNF : champ-remarque = "Remarque" SP ":" [SP [remarque]] NL
@@ -336,10 +381,12 @@ baseProspectParser.prototype.champRemarque = function(input) {
         value = value.trim(); // Supprime les espaces en début et fin de remarque
 	    if (!this.isValidRemarque(value)) {
 		    this.addError(parts.lineNumber, `Champ Remarque invalide : "${value}"`);
+			return false;
 	    }
+		return value;
     } 
 
-	return true;
+	return '';
 };
 
 // Règle ABNF :
@@ -383,7 +430,6 @@ baseProspectParser.prototype.isValidEmail = function(value) {
 };
 
 // Règle ABNF : telephone = "0" 9DIGIT
-//*********************** reste a gérer la conversion de +33 en 06 ******************** */
 baseProspectParser.prototype.isValidTelephone = function(value) {
 	if (typeof value !== 'string') {
 		return false;
