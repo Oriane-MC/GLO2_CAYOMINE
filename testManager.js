@@ -1,6 +1,5 @@
 const Prospect = require ('./prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
-const sontDoublons = require ('./prospectManager.js'); // on fait de meme pour la fonction sontDoublons 
-const analyserDoublons = require ('./prospectManager.js'); // on fait de meme pour la fonction analyserDoublons
+const { sontDoublons, analyserDoublons } = require ('./prospectManager.js'); // on fait de meme pour les fonctions sontDoublons et analyserDoublons
 
 const alberti = new Prospect( // on definit un objet prospect avec les informations de la fiche prospect d'Alexandre Alberti
     "Boissons et fontaine à eau",
@@ -35,13 +34,12 @@ const doublonParEmail = new Prospect( // on definit un objet prospect qui est un
   );
 
 
+
+
 /* ENLEVER LES COMMENTAIRES POUR TESTER LA FONCTION SONTDOUBLONS
-
-
 console.log("Fiches identiques :" , sontDoublons(alberti,smith));
 
 console.log("Doublon par email :" , sontDoublons(alberti,doublonParEmail));
-
 */
 
 const doublonParTel = new Prospect(
