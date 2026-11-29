@@ -1,4 +1,5 @@
 const Prospect = require('./prospect.js');
+const normalizePhone  = require('./phoneNormalizer.js');
 
 /** EF03 : la detection des doublons.
 2 objets Propspect p1 et p2 sont des doublons
@@ -22,8 +23,8 @@ function sontDoublons(p1, p2) {
 
 
 
-    const telsp1 = [p1.tel1, p1.tel2].filter(Boolean).map(t => t.replace(/[\s.-]/g, "")); //on parcourt le tableau de chaine et on ne garde que les chaine qui ne renvoie pas false, c'est à dire qui ne font pas partie des 8 valeurs définit comme falsy par Boolean()
-    const telsp2 = [p2.tel1, p2.tel2].filter(Boolean).map(t => t.replace(/[\s.-]/g, ""));
+    const telsp1 = [normalizePhone(p1.tel1), normalizePhone(p1.tel2)].filter(Boolean); //on parcourt le tableau de chaine et on ne garde que les chaine qui ne renvoie pas false, c'est à dire qui ne font pas partie des 8 valeurs définit comme falsy par Boolean()
+    const telsp2 = [normalizePhone(p2.tel1), normalizePhone(p2.tel2)].filter(Boolean);
     const telcommun = telsp1.some(tel => telsp2.includes(tel)); //on verifie si au moin un numero de telephone dans p1 est dans p2, si c'est vrai .some() renvoie true
     if (telcommun) {
         return true; // on sort de la fonction, on a trouve un critere
@@ -31,9 +32,9 @@ function sontDoublons(p1, p2) {
 
 
     if (p1.nom && p1.prenom && p1.entreprise && p2.nom && p2.prenom && p2.entreprise) { //on verifie que les informations sont non vide et ensuite les conditions
-        const memeNom = p1.nom.toLowerCase() === p2.nom.toLowerCase();
-        const memePrenom = p1.prenom.toLowerCase() === p2.prenom.toLowerCase();
-        const memeEntreprise = p1.entreprise.toLowerCase() === p2.entreprise.toLowerCase();
+        const memeNom = p1.nom.trim().toLowerCase() === p2.nom.trim().toLowerCase();
+        const memePrenom = p1.prenom.trim().toLowerCase() === p2.prenom.trim().toLowerCase();
+        const memeEntreprise = p1.entreprise.trim().toLowerCase() === p2.entreprise.trim().toLowerCase();
 
 if(memeNom && memePrenom && memeEntreprise){    //on verifie que les informations sont non vide et ensuite les conditions
     return true;
@@ -136,7 +137,98 @@ function detecterConflits(groupe) {
 
 
 
-module.exports = { sontDoublons, analyserDoublons, detecterConflits } ; //on exporte un objet contenant les trois fonctions 
+// Apres avoir detecter les conflits dans un groupe, on souahite fusionner ce meme groupe en renvoyer une seule fiche prospect
+
+/*
+@param {Prospect[]} groupe - Le groupe de fiches doublons à fusionner
+@param {Object} arbitrages - Choix de l'utilisateur pour les champs en conflit (ex: { fonction: "Lead Dev" })
+@returns {Prospect} La fiche Prospect unique et consolidée
+*/
+
+
+function fusionnerGroupe(groupe, arbitrages = {}) {
+    const choisirChamp = (champ) => { //on utilise une fonction interne pour prendre la reponse de l'utlisateur comme champ finale
+        if (arbitrages[champ] !== undefined && arbitrages[champ].trim() !== "") {
+            return arbitrages[champ].trim();
+        }
+        for (const p of groupe) { //on parcourt les fiches prospect et on garde le premier champ non vide
+            if (p[champ] && p[champ].trim() !== "") {
+                return p[champ].trim();
+            }
+        }
+        return ""; // si l'ensemble des fiches ont ce champ vide, on renvoie rien ""
+    };
+
+    // Consolidation et dédoublonnage des téléphones normalisés
+    const telsUniques = new Set(); // on creer un tableau de numero unique donc pas de doublons possible
+    for (const p of groupe) { //on parcourt nos fiches prospect du groupe
+        for (const brut of [p.tel1, p.tel2]) { // pour chacune des 2 numeros de telephone associée a un prospect, on lui applique la fonction normalizePhone() et si le numero est correct on le met dans notre tableau telsUnique
+            const propre = normalizePhone(brut);
+            if (propre) {
+                telsUniques.add(propre);
+            }
+        }
+    }
+    const listeTels = Array.from(telsUniques); // on transforme notre tableau pour pouvoir lire les case 0(pour tel1) et 1 (pour tel2) d'une fiche
+    const tel1 = listeTels[0] || "";
+    const tel2 = listeTels[1] || "";
+
+    // Fusion des remarques distinctes
+    const remarquesDistinctes = [];
+    for (const p of groupe) {
+        if (p.remarque && p.remarque.trim() !== "") { // la remarque associee a notre fiche n'est pas vide 
+            const remPropre = p.remarque.trim();
+            if (!remarquesDistinctes.includes(remPropre)) { // cette remarque du n'est pas deja presente dans notre liste
+                remarquesDistinctes.push(remPropre); // on la met dans notre liste
+            }
+        }
+    }
+    const remarque = remarquesDistinctes.join(" | "); // on fait la somme des remarques de cette liste en les separant par "|" puis on met cette chaine dans la variable remarque
+
+    return new Prospect(  // on renvoie un prospect avec les 9 arguments dans l'ordre attendu
+        choisirChamp("domaine"),
+        choisirChamp("nom"),
+        choisirChamp("prenom"),
+        choisirChamp("entreprise"),
+        choisirChamp("fonction"),
+        choisirChamp("email"),
+        tel1,
+        tel2,
+        remarque
+    );
+}
+
+
+//* Enfin on applique la fonction fusionnerGroupe() sur la liste de Doublons renvoyer par la function AnalyserDoublons() puis on ajoute la liste de fiche unique a celle que l'on recupera dans la fonction fusionnerDoublons
+
+
+
+/*
+  Finalaisation de EF01 et EF02 : Produit la liste finale des prospects après fusion de tous les groupes de doublons.
+  @param {Prospect[]} uniques - Les fiches sans doublons issues de analyserDoublons
+  @param {Prospect[][]} groupesDoublons - Les groupes de doublons issus de analyserDoublons
+  @param {Object[]} listeArbitrages - Tableau des objets d'arbitrage aligné par index sur groupesDoublons qui recupere le choix de l'utlisateur pour chaque groupe
+  @returns {Prospect[]} La liste complète des prospects prêts pour la vérification finale et l'export
+*/
+function fusionnerDoublons(uniques, groupesDoublons, listeArbitrages = []) {
+    const resultat = [...uniques]; // on met tous les elements de la liste unique dans la variable resultat en utlisant [...uniques] pour avoir une copie de la liste sans la modifier
+
+    for (let i = 0; i < groupesDoublons.length; i++) { //ici, on utlise un index i pour faire le va et vient entre le tableau d'arbitrage qui rescence les choix de l'utilisateur et la liste de groupe de doublons associee a ce choix fait par l'utilisateur
+        const arbitragesGroupe = listeArbitrages[i] || {}; // on place dans la variable arbitragesGroupe soit l'arbitrage s'il existe ou un objet vide 
+        const ficheFusionnee = fusionnerGroupe(groupesDoublons[i], arbitragesGroupe); // on delegue la fusion du groupe i a notre fonction fusionnerGroupe puis on met l'objet prospect dans la variable ficheFusionnee
+        resultat.push(ficheFusionnee); //enfin on ajoute cette objet a la fin du tableau resultat qui contient deja nos prospects uniques
+    }
+
+    return resultat; //on renvoie notre liste de prospect 
+}
+
+
+// EF05 : exctraction de la date plus recente present dans le champ remarque puis le tri de la liste des prospects de la plus recent a la plus ancienne
+
+
+
+
+module.exports = { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons} ; //on exporte un objet contenant les trois fonctions 
 
 
 

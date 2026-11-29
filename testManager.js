@@ -1,5 +1,6 @@
 const Prospect = require ('./prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
-const { sontDoublons, analyserDoublons, detecterConflits } = require ('./prospectManager.js'); // on fait de meme pour les fonctions sontDoublons et analyserDoublons
+const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons } = require('./prospectManager.js');
+const  normalizePhone  = require('./phoneNormalizer.js');
 
 const alberti = new Prospect( // on definit un objet prospect avec les informations de la fiche prospect d'Alexandre Alberti
     "Boissons et fontaine à eau",
@@ -93,5 +94,100 @@ const p9 = new Prospect("Santé", "Bernard", "Luc", "Sanofi", "Directeur R&D", "
 const groupe2 = [p7,p8,p9];
 
 console.log("Attendu: uniquement fonction en conflit  :", detecterConflits(groupe2));
+
+*/
+
+
+/*
+// Les deux fiches ont des valeurs différentes sur 'entreprise', 'fonction' et  'remarque' .
+const p2A = new Prospect("Conseil", "Bernard", "Luc", "Capgemini", "Consultant Junior", "l.bernard@mail.fr", "0611223344", "", "Contact LinkedIn");
+const p2B = new Prospect("Conseil", "Bernard", "Luc", "Sopra Steria", "Chef de Projet", "l.bernard@mail.fr", "", "", "Contact Instagram");
+
+// L'utilisateur a tranché dans la CLI en faveur de Sopra Steria et Chef de Projet
+const arbitragesCas2 = {
+    entreprise: "Sopra Steria",
+    fonction: "Chef de Projet"
+};
+
+*/
+
+/*
+const res2 = fusionnerGroupe([p2A, p2B], arbitragesCas2);
+console.log("\n--- Cas 2 : Avec arbitrages utilisateur ---");
+console.log("Entreprise (attendu: 'Sopra Steria') ->", res2.entreprise);
+console.log("Fonction (attendu: 'Chef de Projet') ->", res2.fonction);
+console.log("Remarque non dupliquée (attendu: 'Contact LinkedIn') ->", res2.remarque);
+
+
+
+const p4A = new Prospect("", "Roux", "Thomas", "Decathlon", "Data Analyst", "t.roux@decathlon.com", "0622334455", "", "");
+const p4B = new Prospect("", "Roux", "Thomas", "", "", "t.roux@decathlon.com", "", "0711223344", "Import vCard mobile");
+
+const res4 = fusionnerGroupe([p4A, p4B]);
+console.log("\n--- Cas 4 : Aucun domaine dans le groupe ---");
+console.log("Domaine (attendu: '') ->", JSON.stringify(res4.domaine));
+console.log("Tel1 / Tel2 (attendu: '0622334455' / '0711223344') ->", res4.tel1, "/", res4.tel2);
+
+*/
+
+/*
+const p3A = new Prospect("Finance", "Petit", "Emma", "AXA", "Actuaire", "emma.petit@axa.fr", "0601020304", "", "Note 1");
+const p3B = new Prospect("Finance", "Petit", "Emma", "AXA", "", "", "0605060708", "", "Note 2");
+const p3C = new Prospect("", "Petit", "Emma", "AXA", "", "emma.petit@axa.fr", "0609101112", "", "Note 1"); // Note 1 en doublon + 3e numéro
+
+const res3 = fusionnerGroupe([p3A, p3B, p3C]);
+console.log("\n--- Cas 3 : Groupe de 3 fiches doublons ---");
+console.log("Tel1 (attendu: '0601020304') ->", res3.tel1);
+console.log("Tel2 (attendu: '0605060708') ->", res3.tel2);
+console.log("Remarque (attendu: 'Note 1 | Note 2') ->", res3.remarque);
+
+*/
+
+
+/* TEST DES 5 fonctions a la chaine 
+
+
+
+// 1. Jeu de données initial (5 fiches : 1 unique + 2 paires de doublons)
+const ficheUnique = new Prospect("Énergie", "Garnier", "Sophie", "EDF", "Ingénieure", "s.garnier@edf.fr", "0600000001", "", "Contact salon");
+
+// Groupe 0 : Bob (Conflit sur 'entreprise' et 'fonction')
+const bobBase = new Prospect("Informatique", "Leroy", "Bob", "Atos", "Développeur", "bob.leroy@mail.com", "0611111111", "", "Note base");
+const bobVCard = new Prospect("", "Leroy", "Bob", "Thales", "Lead Dev", "bob.leroy@mail.com", "0722222222", "", "Note vCard");
+
+// Groupe 1 : Chloé (Complémentarité sans conflit, vCard avec domaine vide)
+const chloeBase = new Prospect("Finance", "Blanc", "Chloé", "AXA", "", "c.blanc@axa.fr", "0633333333", "", "");
+const chloeVCard = new Prospect("", "Blanc", "Chloé", "", "Analyste", "c.blanc@axa.fr", "06.33.33.33.33", "", "Rencontre UTT");
+
+const listeInitiale = [ficheUnique, bobBase, chloeBase, bobVCard, chloeVCard];
+
+// 2. Étape 1 : Séparation des uniques et des groupes de doublons
+const { uniques, doublons } = analyserDoublons(listeInitiale);
+console.log("Nombre de fiches uniques (attendu: 1) ->", uniques.length);
+console.log("Nombre de groupes de doublons (attendu: 2) ->", doublons.length);
+
+// 3. Étape 2 : Détection des conflits sur chaque groupe (simulation de la CLI )
+console.log("Conflits Groupe 0 (Bob) ->", detecterConflits(doublons[0]));
+console.log("Conflits Groupe 1 (Chloé) ->", detecterConflits(doublons[1]));
+
+// Simulation des arbitrages saisis par l'utilisateur (alignés sur l'index des groupes)
+const listeArbitrages = [
+    { entreprise: "Thales", fonction: "Lead Dev" }, // Choix pour le groupe 0 (Bob)
+    {}                                              // Aucun conflit pour le groupe 1 (Chloé)
+];
+
+// 4. Étape 3 : Fusion globale
+const listeFinale = fusionnerDoublons(uniques, doublons, listeArbitrages);
+
+console.log("\n--- RÉSULTAT FINAL (attendu: 3 fiches au total) ---");
+console.log("Nombre total de prospects finaux ->", listeFinale.length);
+
+listeFinale.forEach((p, index) => {
+    console.log(`[${index}] ${p.prenom} ${p.nom} | Domaine: ${p.domaine} | Entreprise: ${p.entreprise} | Poste: ${p.fonction} | Tels: ${p.tel1}, ${p.tel2} | Remarque: ${p.remarque}`);
+});
+
+// 5. Vérification bonus : appel sans listeArbitrages (test du paramètre par défaut = [])
+const listeSansArbitrage = fusionnerDoublons(uniques, doublons);
+console.log("\nTest appel sans arbitrages (attendu: 3 fiches, pas d'erreur) ->", listeSansArbitrage.length);
 
 */
