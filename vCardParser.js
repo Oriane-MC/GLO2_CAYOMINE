@@ -44,7 +44,16 @@ VCardParser.prototype.parse = function(rawText) {
 	try {
 		jcalData = ICAL.parse(rawText);
 	} catch (err) {
-		this.addError(1, `Erreur de syntaxe vCard : ${err.message}`);
+		// ical.js ne donne pas de numéro de ligne : on retrouve la ligne fautive grâce au texte entre guillemets du message
+		let line = 1;
+		const m = err.message.match(/"([^"]+)"\s*$/);
+		if (m) {
+			const idx = rawText.split(/\r?\n/).findIndex(l => l.includes(m[1]));
+			if (idx >= 0) {
+				line = idx + 1;
+			}
+		}
+		this.addError(line, `Erreur de syntaxe vCard : ${err.message}`);
 		return {
 			errors: this.errors,
 			warnings: this.warnings,
@@ -52,8 +61,17 @@ VCardParser.prototype.parse = function(rawText) {
 		};
 	}
 
-	const root = new ICAL.Component(jcalData);
-	const vcards = root.name === 'vcard' ? [root] : root.getAllSubcomponents('vcard');
+	// ICAL.parse renvoie un vCard (['vcard', ...]) OU un tableau de vCards si le fichier en contient plusieurs
+	const jcards = Array.isArray(jcalData[0]) ? jcalData : [jcalData];
+	const vcards = jcards.map(j => new ICAL.Component(j)).filter(c => c.name === 'vcard');
+
+    // Lignes physiques (avant dépliage) des BEGIN:VCARD, pour les numéros de ligne des erreurs (ENF06)
+	const beginLines = [];
+	rawText.split(/\r?\n/).forEach((l, idx) => {
+		if (/^BEGIN:VCARD\s*$/i.test(l)) {
+			beginLines.push(idx + 1);
+		}
+	});
 
 	if (vcards.length === 0) {
 		this.addError(1, 'Aucun bloc VCARD trouvé dans le fichier.');
@@ -66,46 +84,42 @@ VCardParser.prototype.parse = function(rawText) {
 
 	for (let i = 0; i < vcards.length; i++) {
 		const card = vcards[i];
-        const lineNumber = i+1; // Approximation du numéro de ligne pour les erreurs
+        const lineNumber = beginLines[i] || i + 1; // ligne physique du BEGIN:VCARD de la fiche
 
 		const n = card.getFirstPropertyValue('n');
 		const nom = Array.isArray(n) ? (n[0] || '').trim() : '';
         if (!nom) {
-	        this.addWarning(lineNumber, 'Nom absent ou vide sur la fiche vCard.');
+	        this.addError(lineNumber, 'Nom absent ou vide sur la fiche vCard.');
         }
 
         const prenom = Array.isArray(n) ? (n[1] || '').trim() : '';
         if (!prenom) {
-	        this.addWarning(lineNumber, 'Prénom absent ou vide sur la fiche vCard.');
+	        this.addError(lineNumber, 'Prénom absent ou vide sur la fiche vCard.');
         }
 		
 		const org = card.getFirstPropertyValue('org');
 		const entreprise = Array.isArray(org) ? (org[0] || '').trim() : (org || '').trim();
         if (!entreprise) {
-			this.addWarning(lineNumber, 'Propriété ORG absente ou vide : entreprise non renseignée.');
+			this.addError(lineNumber, 'Propriété ORG absente ou vide : entreprise non renseignée.');
 		}
 
 		const fonction = (card.getFirstPropertyValue('title') || '').trim();
         if (!fonction) {
-			this.addWarning(lineNumber, 'Propriété TITLE absente ou vide : fonction non renseignée.');
+			this.addError(lineNumber, 'Propriété TITLE absente ou vide : fonction non renseignée.');
 		}
 
 		const email = (card.getFirstPropertyValue('email') || '').trim();
         if (!email) {
-			this.addWarning(lineNumber, 'Propriété EMAIL absente ou vide.');
+			this.addError(lineNumber, 'Propriété EMAIL absente ou vide.');
 		}
 
-		const remarque = (card.getFirstPropertyValue('note') || '').trim();
-        if (!remarque) {
-			this.addWarning(lineNumber, 'Propriété NOTE absente ou vide : remarque non renseignée.');
-		}
+		const remarque = (card.getFirstPropertyValue('note') || '').replace(/\\;/g, ';').trim();
 
-		const cat = card.getFirstPropertyValue('categories');
-		const domaine = Array.isArray(cat) ? (cat[0] || '').trim() : (cat || '').trim();
-        if (!domaine) {
-			this.addWarning(lineNumber, 'Propriété CATEGORIES absente : domaine non renseigné.');
-		} else if (!VALID_DOMAINS.includes(domaine)) {
-			this.addError(lineNumber, 'Domaine invalide dans CATEGORIES : "' + domaine + '".');
+        // CATEGORIES peut contenir plusieurs valeurs : on garde la première qui est un domaine valide
+		const cats = card.getAllProperties('categories').flatMap(p => p.getValues().map(c => String(c).trim()));
+		const domaine = cats.find(c => VALID_DOMAINS.includes(c)) || '';
+		if (!domaine) {
+			this.addWarning(lineNumber, cats.length === 0 ? 'Propriété CATEGORIES absente : domaine à choisir.' : 'Aucun domaine valide dans CATEGORIES ("' + cats.join(', ') + '") : domaine à choisir.');
 		}
 
         const telProps = card.getAllProperties('tel') || [];
@@ -118,6 +132,13 @@ VCardParser.prototype.parse = function(rawText) {
 			} else if (rawTel) {
 				this.addWarning(lineNumber, 'Numéro de téléphone ignoré ou invalide : "' + rawTel + '".');
 			}
+		}
+
+        if (tels.length === 0) {
+			this.addError(lineNumber, 'Aucun numéro de téléphone français exploitable (Téléphone1 obligatoire).');
+		}
+		if (tels.length > 2) {
+			this.addWarning(lineNumber, 'Plus de 2 numéros : seuls les 2 premiers sont conservés.');
 		}
 
 		this.prospects.push(

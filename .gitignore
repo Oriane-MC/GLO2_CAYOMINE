@@ -5,4 +5,5 @@ script_test.js
 test_parser.js
 baseProspectParser.test.js
 phoneNormalizer.test.js
+vCardExporter.test.js
 oriane.js
