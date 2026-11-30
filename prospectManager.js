@@ -300,13 +300,36 @@ function extraireDateRemarque(remarque) {
     return datesTrouvees[0]; // la fonction .sort() met la date la plus recente en premier en regardant le signe de la soustraction (si positif sa veut dire b est plus recent que a donc il met b puis a dans la liste datesTrouvees)
 }
 
+/*EF05 : on finalise notre trie en prenant une liste de prospects et en trian cette liste selon la date extraite dans leurs remarques en utlisant la fonction extraireDateRemarque,
+on placera les prospects sans date a la fin de la liste
+
+@param {prospect[]} listeProspects : notre liste de prospect que l'on souhaite trier
+@param {string} l'ordre : l'ordre choisit par default pour le trie est decroissant "desc" du plus recent au plus ancien 
+@returns {prospect[]} : notre nouvelle liste triée sans modifier celle d'entrer 
+
+*/
+function trierParDateRemarque(listeProspects, ordre = "desc") {
+    return [...listeProspects].sort((a, b) => { //on fait la copie de notre liste de depart listeProspects puis on prend un couple de prospect a et b dans cette copie que l'on va trier
+        const dateA = extraireDateRemarque(a.remarque); //on met recupere la remarque associee a notre prospect a et on lui applique la fonction extraireDateRemarque qui renvoie soit null ou une liste ordonner de date 
+        const dateB = extraireDateRemarque(b.remarque); //on fait de meme pour le prospect b
+
+        // 1. Gestion des fiches sans date : toujours envoyées à la fin de la liste
+        if (dateA === null && dateB === null) return 0;
+        if (dateA === null) return 1; // si a possede une date null et b non alors on renvoie un nombre positif qui indique a la fonction .sort() de mettre a apres b 
+        if (dateB === null) return -1; // dans le cas contraire, on garde a avant b
+
+        // 2. Comparaison chronologique en millisecondes entre deux dates valides
+        if (ordre === "asc") { // si les deux dates sont valide et non null, et que l'ordre a est ascendant "asc" du plus ancien au plus recent
+            return dateA.getTime() - dateB.getTime(); //on calcule la soustraction entre la duree de la date a et celle de la date b et on trie de la date la plus ancienne a la plus recente
+        }
+        return dateB.getTime() - dateA.getTime(); // on trie nos deux prospect du plus recent au plus ancien "desc"
+    });
+}
 
 
 
 
-
-
-module.exports = { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque} ; //on exporte un objet contenant les trois fonctions 
+module.exports = { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque} ; //on exporte un objet contenant les fonctions 
 
 
 

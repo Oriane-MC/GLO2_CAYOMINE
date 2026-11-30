@@ -1,5 +1,5 @@
 const Prospect = require ('./prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
-const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque } = require('./prospectManager.js');
+const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque } = require('./prospectManager.js');
 const  normalizePhone  = require('./phoneNormalizer.js');
 const assert = require('assert');
 
@@ -205,5 +205,33 @@ console.log("Format ISO (2026-11-30)    ->", extraireDateRemarque("Relance prév
 console.log("Plusieurs dates (garde max)->", extraireDateRemarque("Appel 01/05/2026 | Mail 15/10/2026"));
 console.log("Sans date ou fausse date   ->", extraireDateRemarque("Contact LinkedIn 31/02/2026")); // Attendu : null
 
+
+*/
+
+
+/* TEST DE LA FONCTION TRIERPARDATEREMARQUE 
+
+
+const pMars      = new Prospect("IT", "TechCorp", "Paul",  "Martin",  "Dev",    "0601010101", "", "paul@test.fr",  "Salon le 14/03/2026");
+const pNovembre  = new Prospect("IT", "DataSoft", "Léa",   "Bernard", "Lead",   "0602020202", "", "lea@test.fr",   "Relance prévue 2026-11-30");
+const pFusionne  = new Prospect("IT", "WebCo",    "Marc",  "Dupont",  "CTO",    "0603030303", "", "marc@test.fr",  "Appel 01/05/2026 | Mail 15/10/2026");
+const pSansDate  = new Prospect("IT", "CloudNet", "Nina",  "Petit",   "RH",     "0604040404", "", "nina@test.fr",  "Contact LinkedIn sans date");
+const pFausseDate = new Prospect("IT", "SecurIT",  "Sami",  "Roux",    "Admin",  "0605050505", "", "sami@test.fr",  "RDV impossible le 31/02/2026");
+
+const listeDepart = [pSansDate, pMars, pFausseDate, pFusionne, pNovembre];
+
+// 1. Test du tri décroissant par défaut (du plus récent au plus ancien)
+const triDesc = trierParDateRemarque(listeDepart);
+console.log("1. Tri décroissant (défaut) ->", triDesc.map(p => `${p.prenom} (${p.remarque})`));
+// Attendu : Léa (30/11), Marc (15/10), Paul (14/03), puis Nina et Sami à la fin
+
+// 2. Test du tri croissant ("asc" : du plus ancien au plus récent)
+const triAsc = trierParDateRemarque(listeDepart, "asc");
+console.log("\n2. Tri croissant ('asc')   ->", triAsc.map(p => `${p.prenom} (${p.remarque})`));
+// Attendu : Paul (14/03), Marc (15/10), Léa (30/11), puis Nina et Sami toujours à la fin
+
+// 3. Vérification que listeDepart n'a pas été modifiée en place
+console.log("\n3. Liste d'origine intacte ->", listeDepart.map(p => p.prenom));
+// Attendu : ['Nina', 'Paul', 'Sami', 'Marc', 'Léa'] (ordre inchangé)
 
 */
