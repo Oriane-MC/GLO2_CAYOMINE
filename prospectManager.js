@@ -223,12 +223,90 @@ function fusionnerDoublons(uniques, groupesDoublons, listeArbitrages = []) {
 }
 
 
-// EF05 : exctraction de la date plus recente present dans le champ remarque puis le tri de la liste des prospects de la plus recent a la plus ancienne
+
+
+/* EF05 : exctraction de la date plus recente present dans le champ remarque puis le tri de la liste des prospects de la plus recent a la plus ancienne
+
+On extrait d'abor la date la plus recente dans le champ remarque d'un objet prospect avec la fonction extraireDateRemarque()
+
+@param {string} remarque : le texte du champ remarque
+@returns {Date | null} : l'objet Date correspondant ou null si aucune date valide n'est trouvee
+
+*/
+
+
+/*
+  Vérifie qu'une date existe réellement dans le calendrier
+  (bloque les erreurs humain que regex laisse passer comme "31/02/2026" ou "99/99/2026").
+*/
+function creerDateValide(annee, mois, jour) {
+    const dateObj = new Date(annee, mois, jour);
+    // On vérifie que la date n'est pas NaN ET que JavaScript n'a pas fait de débordement automatique sur le mois ou le jour suivant
+    if (
+        !isNaN(dateObj.getTime()) &&
+        dateObj.getFullYear() === annee &&
+        dateObj.getMonth() === mois &&
+        dateObj.getDate() === jour
+    ) {
+        return dateObj;
+    }
+    return null;
+}
+
+/*
+  Utilitaire EF05 : Extrait la date la plus récente trouvée dans une remarque.
+  Reconnaît les formats JJ/MM/AAAA (ex: 15/11/2026) et AAAA-MM-JJ (ex: 2026-11-15).
+*/
+function extraireDateRemarque(remarque) {
+    if (!remarque || remarque.trim() === "") { // on filtre les remarques null ou vides
+        return null;
+    }
+
+    const datesTrouvees = []; // on crée une liste où l'on va mettre nos dates
+
+    // 1. Recherche des dates au format français JJ/MM/AAAA
+    const regexFR = /\b(\d{2})\/(\d{2})\/(\d{4})\b/g; // on récupère les chaînes possédant exactement 2 chiffres, un slash, 2 chiffres, un slash et 4 chiffres (ex : 15/11/2026)
+    let match;
+    while ((match = regexFR.exec(remarque)) !== null) { // on parcourt la chaîne remarque avec .exec() pour trouver un texte qui vérifie regexFR et on crée un tableau dans lequel l'index 0 contient l'ensemble de la chaîne et les index suivants le découpage fait entre parenthèses dans regexFR
+        const jour = parseInt(match[1], 10);
+        const mois = parseInt(match[2], 10) - 1; // En JavaScript, l'objet Date indexe les mois à partir de 0 (0 = janvier, 11 = décembre), donc on retire 1 au mois saisi par l'utilisateur pour récupérer le bon mois
+        const annee = parseInt(match[3], 10);
+
+        const dateValide = creerDateValide(annee, mois, jour);
+        if (dateValide !== null) { // on ajoute notre objet Date uniquement si la date existe vraiment dans le calendrier
+            datesTrouvees.push(dateValide);
+        }
+    }
+
+    // 2. Recherche des dates au format ISO AAAA-MM-JJ
+    const regexISO = /\b(\d{4})-(\d{2})-(\d{2})\b/g; // on fait de même que pour l'expression ci-dessus mais avec ce format (2026-11-18)
+    while ((match = regexISO.exec(remarque)) !== null) {
+        const annee = parseInt(match[1], 10); 
+        const mois = parseInt(match[2], 10) - 1;
+        const jour = parseInt(match[3], 10);
+
+        const dateValide = creerDateValide(annee, mois, jour);
+        if (dateValide !== null) {
+            datesTrouvees.push(dateValide);
+        }
+    }
+
+    if (datesTrouvees.length === 0) {
+        return null;
+    }
+
+    // S'il y a plusieurs dates dans la remarque (ex: après fusion avec " | "), on garde la plus récente
+    datesTrouvees.sort((a, b) => b.getTime() - a.getTime()); // on reutlisse la fonction .getTime() qui permet d'avoir la durree d'une date en la comparant au 1 janvier 1970 pour pouvoir trier notre tableau de la plus recente a la plus ancienne
+    return datesTrouvees[0]; // la fonction .sort() met la date la plus recente en premier en regardant le signe de la soustraction (si positif sa veut dire b est plus recent que a donc il met b puis a dans la liste datesTrouvees)
+}
 
 
 
 
-module.exports = { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons} ; //on exporte un objet contenant les trois fonctions 
+
+
+
+module.exports = { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque} ; //on exporte un objet contenant les trois fonctions 
 
 
 

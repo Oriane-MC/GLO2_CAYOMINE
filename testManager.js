@@ -1,6 +1,7 @@
 const Prospect = require ('./prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
-const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons } = require('./prospectManager.js');
+const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque } = require('./prospectManager.js');
 const  normalizePhone  = require('./phoneNormalizer.js');
+const assert = require('assert');
 
 const alberti = new Prospect( // on definit un objet prospect avec les informations de la fiche prospect d'Alexandre Alberti
     "Boissons et fontaine à eau",
@@ -189,5 +190,20 @@ listeFinale.forEach((p, index) => {
 // 5. Vérification bonus : appel sans listeArbitrages (test du paramètre par défaut = [])
 const listeSansArbitrage = fusionnerDoublons(uniques, doublons);
 console.log("\nTest appel sans arbitrages (attendu: 3 fiches, pas d'erreur) ->", listeSansArbitrage.length);
+
+*/
+
+/* TEST DES FONCTIONS CREERDATEVALIDE ET EXTRAIREDATEREMARQUE
+
+
+console.log("Date valide (28/11/2026)   ->", creerDateValide(2026, 10, 28)); // Attendu : objet Date
+console.log("Date impossible (31/02)    ->", creerDateValide(2026, 1, 31));  // Attendu : null
+
+
+console.log("Format français (14/03)    ->", extraireDateRemarque("Vu au salon le 14/03/2026"));
+console.log("Format ISO (2026-11-30)    ->", extraireDateRemarque("Relance prévue 2026-11-30"));
+console.log("Plusieurs dates (garde max)->", extraireDateRemarque("Appel 01/05/2026 | Mail 15/10/2026"));
+console.log("Sans date ou fausse date   ->", extraireDateRemarque("Contact LinkedIn 31/02/2026")); // Attendu : null
+
 
 */
