@@ -2,5 +2,5 @@ node_modules
 baseProspectParser.test.js
 phoneNormalizer.test.js
 vCardExporter.test.js
-packackage-lock.json
+package-lock.json
 package.json
