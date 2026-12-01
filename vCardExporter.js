@@ -1,5 +1,21 @@
 const ICAL = require('ical.js');
 
+const VALID_DOMAINS = [
+	'Nettoyage de locaux',
+	'Portiques de sécurité',
+	'Sécurité électronique',
+	'Transport (fret et express)',
+	'Travaux et aménagement',
+	'Véhicules Utilitaires Légers',
+	'Transport',
+	'Comptabilité et gestion',
+	'Cession et transmission entreprise',
+	'Permanence Téléphonique',
+	'Recouvrement amiable et judiciaire',
+	'Boissons et fontaine à eau',
+	'Imprimante Multifonction & Photocopieur'
+];
+
 function VCardExporter() {
 	this.errors = [];
 }
@@ -11,15 +27,6 @@ VCardExporter.prototype.addError = function(message) {
 		message: message
 	});
 };
-
-function escapeVCardText(value) {
-	if (typeof value !== 'string') return '';
-	return value
-		.replace(/\\/g, '\\\\')
-		.replace(/\r\n|\r|\n/g, '\\n')
-		.replace(/,/g, '\\,')
-		.replace(/;/g, '\\;');
-}
 
 /**
  * Génère une chaîne vCard (.vcf) à partir d'un tableau de Prospect.
@@ -35,7 +42,24 @@ VCardExporter.prototype.export = function(prospects, options = {}) {
 
 	const allowedDomains = Array.isArray(options.domains) && options.domains.length > 0 ? new Set(options.domains) : null;
 
+	// EF02 : un domaine inexistant interrompt le traitement avec un message explicite
+	if (allowedDomains) {
+		for (const d of allowedDomains) {
+			if (!VALID_DOMAINS.includes(d)) {
+				this.addError(`Domaine inexistant : "${d}".`);
+			}
+		}
+		if (this.errors.length > 0) {
+			return { content: null, errors: this.errors };
+		}
+	}
+
 	const filteredProspects = allowedDomains ? prospects.filter(p => p && allowedDomains.has(p.domaine)) : prospects;
+
+	if (filteredProspects.length === 0) {
+		this.addError('Aucun prospect à exporter pour cette sélection.');
+		return { content: null, errors: this.errors };
+	}
 
 	const vcardsText = [];
 
@@ -48,7 +72,7 @@ VCardExporter.prototype.export = function(prospects, options = {}) {
 
 		const card = new ICAL.Component('vcard');
 
-		card.addPropertyWithValue('version', '3.0');
+		card.addPropertyWithValue('version', '4.0');
 
 		const nom = (p.nom || '').trim();
 		const prenom = (p.prenom || '').trim();
@@ -72,28 +96,23 @@ VCardExporter.prototype.export = function(prospects, options = {}) {
 		}
 
 		if (p.email) {
-			const emailProp = card.addPropertyWithValue('email', p.email.trim());
-			emailProp.setParameter('type', 'INTERNET');
+			card.addPropertyWithValue('email', p.email.trim());
 		}
 
-		if (p.telephone1) {
-			const tel1Prop = card.addPropertyWithValue('tel', p.telephone1.trim());
-			tel1Prop.setParameter('type', 'CELL');
+		if (p.tel1) {
+			card.addPropertyWithValue('tel', p.tel1.trim());
 		}
 
-		if (p.telephone2) {
-			const tel2Prop = card.addPropertyWithValue('tel', p.telephone2.trim());
-			tel2Prop.setParameter('type', 'WORK');
+		if (p.tel2) {
+			card.addPropertyWithValue('tel', p.tel2.trim());
 		}
 
 		if (p.domaine) {
-			const catProp = new ICAL.Property('categories');
-			catProp.setValue([p.domaine.trim()]);
-			card.addProperty(catProp);
+			card.addPropertyWithValue('categories', p.domaine.trim());
 		}
 
 		if (p.remarque) {
-			card.addPropertyWithValue('note', escapeVCardText(p.remarque));
+			card.addPropertyWithValue('note', p.remarque);
 		}
 
 		vcardsText.push(card.toString());
@@ -107,7 +126,7 @@ VCardExporter.prototype.export = function(prospects, options = {}) {
 	}
 
 	return {
-		content: vcardsText.join('\r\n'),
+		content: vcardsText.join('\r\n') + '\r\n',
 		errors: []
 	};
 };
