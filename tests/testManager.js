@@ -1,6 +1,6 @@
-const Prospect = require ('./prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
-const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque } = require('./prospectManager.js');
-const  normalizePhone  = require('./phoneNormalizer.js');
+const Prospect = require ('../prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
+const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque } = require('../prospectManager.js');
+const  normalizePhone  = require('../phoneNormalizer.js');
 const assert = require('assert');
 
 const alberti = new Prospect( // on definit un objet prospect avec les informations de la fiche prospect d'Alexandre Alberti

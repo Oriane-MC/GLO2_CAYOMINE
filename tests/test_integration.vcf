@@ -1,0 +1,33 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Dupont;Jean;;;
+FN:Jean Dupont
+ORG:Logistique Sud
+TITLE:Responsable
+TEL;TYPE=CELL:0601020304
+EMAIL:j.dupont@mail.fr
+CATEGORIES:Transport
+NOTE:10/10/26 - Contact initial
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Dupont;Jean;;;
+FN:Dupont Jean
+ORG:Logistique Sud
+TITLE:Directeur
+TEL;TYPE=CELL:0799887766
+EMAIL:J.DUPONT@mail.fr
+CATEGORIES:Transport
+NOTE:25/11/26 - Relance téléphonique
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Martin;Claire;;;
+FN:Claire Martin
+ORG:BetaCorp
+TITLE:Acheteuse
+TEL;TYPE=CELL:0611223344
+EMAIL:claire@mail.fr
+CATEGORIES:Transport
+NOTE:12/11/26 - Devis envoyé
+END:VCARD
