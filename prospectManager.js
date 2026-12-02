@@ -183,7 +183,7 @@ function fusionnerGroupe(groupe, arbitrages = {}) {
             }
         }
     }
-    const remarque = remarquesDistinctes.join(" | "); // on fait la somme des remarques de cette liste en les separant par "|" puis on met cette chaine dans la variable remarque
+    const remarque = remarquesDistinctes.join(" ; "); // on fait la somme des remarques de cette liste en les separant par ";"(d'apres le format attendu) puis on met cette chaine dans la variable remarque
 
     return new Prospect(  // on renvoie un prospect avec les 9 arguments dans l'ordre attendu
         choisirChamp("domaine"),
@@ -258,34 +258,36 @@ function creerDateValide(annee, mois, jour) {
   Reconnaît les formats JJ/MM/AAAA (ex: 15/11/2026) et AAAA-MM-JJ (ex: 2026-11-15).
 */
 function extraireDateRemarque(remarque) {
-    if (!remarque || remarque.trim() === "") { // on filtre les remarques null ou vides
+    if (!remarque || remarque.trim() === "") {
         return null;
     }
 
-    const datesTrouvees = []; // on crée une liste où l'on va mettre nos dates
+    const datesTrouvees = [];
 
-    // 1. Recherche des dates au format français JJ/MM/AAAA
-    const regexFR = /\b(\d{2})\/(\d{2})\/(\d{4})\b/g; // on récupère les chaînes possédant exactement 2 chiffres, un slash, 2 chiffres, un slash et 4 chiffres (ex : 15/11/2026)
+    // 1. Format JJ/MM/AA ou JJ/MM/AAAA
+    const regexFR = /\b(\d{2})\/(\d{2})\/(\d{2,4})\b/g;
     let match;
-    while ((match = regexFR.exec(remarque)) !== null) { // on parcourt la chaîne remarque avec .exec() pour trouver un texte qui vérifie regexFR et on crée un tableau dans lequel l'index 0 contient l'ensemble de la chaîne et les index suivants le découpage fait entre parenthèses dans regexFR
+    while ((match = regexFR.exec(remarque)) !== null) {
         const jour = parseInt(match[1], 10);
-        const mois = parseInt(match[2], 10) - 1; // En JavaScript, l'objet Date indexe les mois à partir de 0 (0 = janvier, 11 = décembre), donc on retire 1 au mois saisi par l'utilisateur pour récupérer le bon mois
-        const annee = parseInt(match[3], 10);
+        const mois = parseInt(match[2], 10) - 1;
+        const anneeStr = match[3];
+        const anneeComplete = anneeStr.length === 2 ? 2000 + parseInt(anneeStr, 10) : parseInt(anneeStr, 10);
 
-        const dateValide = creerDateValide(annee, mois, jour);
-        if (dateValide !== null) { // on ajoute notre objet Date uniquement si la date existe vraiment dans le calendrier
+        const dateValide = creerDateValide(anneeComplete, mois, jour);
+        if (dateValide !== null) {
             datesTrouvees.push(dateValide);
         }
     }
 
-    // 2. Recherche des dates au format ISO AAAA-MM-JJ
-    const regexISO = /\b(\d{4})-(\d{2})-(\d{2})\b/g; // on fait de même que pour l'expression ci-dessus mais avec ce format (2026-11-18)
+    // 2. Format ISO AA-MM-JJ ou AAAA-MM-JJ
+    const regexISO = /\b(\d{2,4})-(\d{2})-(\d{2})\b/g;
     while ((match = regexISO.exec(remarque)) !== null) {
-        const annee = parseInt(match[1], 10); 
+        const anneeStr = match[1];
         const mois = parseInt(match[2], 10) - 1;
         const jour = parseInt(match[3], 10);
+        const anneeComplete = anneeStr.length === 2 ? 2000 + parseInt(anneeStr, 10) : parseInt(anneeStr, 10);
 
-        const dateValide = creerDateValide(annee, mois, jour);
+        const dateValide = creerDateValide(anneeComplete, mois, jour);
         if (dateValide !== null) {
             datesTrouvees.push(dateValide);
         }
@@ -295,9 +297,8 @@ function extraireDateRemarque(remarque) {
         return null;
     }
 
-    // S'il y a plusieurs dates dans la remarque (ex: après fusion avec " | "), on garde la plus récente
-    datesTrouvees.sort((a, b) => b.getTime() - a.getTime()); // on reutlisse la fonction .getTime() qui permet d'avoir la durree d'une date en la comparant au 1 janvier 1970 pour pouvoir trier notre tableau de la plus recente a la plus ancienne
-    return datesTrouvees[0]; // la fonction .sort() met la date la plus recente en premier en regardant le signe de la soustraction (si positif sa veut dire b est plus recent que a donc il met b puis a dans la liste datesTrouvees)
+    datesTrouvees.sort((a, b) => b.getTime() - a.getTime());
+    return datesTrouvees[0];
 }
 
 /*EF05 : on finalise notre trie en prenant une liste de prospects et en trian cette liste selon la date extraite dans leurs remarques en utlisant la fonction extraireDateRemarque,
