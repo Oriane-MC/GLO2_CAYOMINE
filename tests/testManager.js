@@ -1,5 +1,5 @@
 const Prospect = require ('../prospect.js'); // on importe la classe Prospect depuis le fichier oriane.js
-const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque } = require('../prospectManager.js');
+const { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque,  } = require('../prospectManager.js');
 const  normalizePhone  = require('../phoneNormalizer.js');
 const assert = require('assert');
 
@@ -64,8 +64,7 @@ const doublonNomPrenomEntreprise = new Prospect(
 );
 
 
-
-/*ENLEVER LES COMMENTAIRES POUR TESTER LA FONCTION ANALYSERDOUBLONS
+/* ENLEVER LES COMMENTAIRES POUR TESTER LA FONCTION ANALYSERDOUBLONS
 
 const listeProspects = [alberti, smith, doublonNomPrenomEntreprise]; // notre tableau de fiches propspect
 
@@ -75,7 +74,6 @@ console.log("Fiches uniques :", resultats.uniques); // on affiche les fiches uni
 console.log("Fiches doublons :", resultats.doublons); // on affiche les fiches doublons
 
 */
-
 
 
 /* ENLEVER LES COMMENTAIRES POUR TESTER LA FONCTION DETECTERCONFLITS
@@ -199,12 +197,10 @@ console.log("\nTest appel sans arbitrages (attendu: 3 fiches, pas d'erreur) ->",
 console.log("Date valide (28/11/2026)   ->", creerDateValide(2026, 10, 28)); // Attendu : objet Date
 console.log("Date impossible (31/02)    ->", creerDateValide(2026, 1, 31));  // Attendu : null
 
-
-console.log("Format français (14/03)    ->", extraireDateRemarque("Vu au salon le 14/03/2026"));
-console.log("Format ISO (2026-11-30)    ->", extraireDateRemarque("Relance prévue 2026-11-30"));
-console.log("Plusieurs dates (garde max)->", extraireDateRemarque("Appel 01/05/2026 | Mail 15/10/2026"));
-console.log("Sans date ou fausse date   ->", extraireDateRemarque("Contact LinkedIn 31/02/2026")); // Attendu : null
-
+console.log("Format français (14/03)    ->", extraireDateRemarque("Vu au salon le 14/03/26"));
+console.log("Format ISO (2026-11-30)    ->", extraireDateRemarque("Relance prévue 26-11-30"));
+console.log("Plusieurs dates (garde max)->", extraireDateRemarque("Appel 01/05/2026 | Mail 15/10/26"));
+console.log("Sans date ou fausse date   ->", extraireDateRemarque("Contact LinkedIn 31/02/26")); // Attendu : null
 
 */
 
@@ -235,3 +231,9 @@ console.log("\n3. Liste d'origine intacte ->", listeDepart.map(p => p.prenom));
 // Attendu : ['Nina', 'Paul', 'Sami', 'Marc', 'Léa'] (ordre inchangé)
 
 */
+
+
+
+
+
+

@@ -70,13 +70,21 @@ function analyserDoublons(listeProspects) {
             continue;
         }
 
-        const groupe = [listeProspects[i]];
+        const groupe = [];
+        const file = [i]; // on cree un tableau file qui contient l'index de la fiche cible i, on va utiliser ce tableau pour parcourir les fiches doublons de la fiche cible
         dejaTraite[i] = true;
 
-        for (let j = i + 1; j < listeProspects.length; j++) {     // on parcourt la lise juste apres la fiche cible pour eviter de comparer deux fois les memes fiches
-            if (!dejaTraite[j] && sontDoublons(listeProspects[i], listeProspects[j])) {     // on regarde si la fiche j n'a pas deja ete traite et si elle est un doublon de la fiche i
-                groupe.push(listeProspects[j]);    // si c'est le cas, on l'ajoute au groupe de la fiche i car on a trouve un doublon
-                dejaTraite[j] = true;    // on met la fiche j comme deja traitee pour ne pas la traiter deux fois
+        while (file.length > 0) {
+            const indexCourant = file.shift(); // on récupère et retire le premier indice de la file (FIFO)
+            const ficheCourante = listeProspects[indexCourant];
+            groupe.push(ficheCourante); // on l'ajoute officiellement au groupe de doublons
+
+            // On compare ficheCourante avec TOUTES les fiches non encore traitées
+            for (let j = 0; j < listeProspects.length; j++) {
+                if (!dejaTraite[j] && sontDoublons(ficheCourante, listeProspects[j])) {
+                    dejaTraite[j] = true; // on verrouille la fiche j pour éviter qu'elle soit ajoutée deux fois à la file
+                    file.push(j); // on met j à la fin de la file pour qu'il cherche ses propres doublons à son tour
+                }
             }
         }
         // ici, on fait le tri entre les groupe de fiches uniques et les groupes de fiches doublons en les ajoutants dans leurs tableaux respectifs, si le groupe ne contient qu'une seule fiche, c'est une fiche unique, sinon c'est un groupe de fiches doublons
@@ -149,11 +157,11 @@ function detecterConflits(groupe) {
 function fusionnerGroupe(groupe, arbitrages = {}) {
     const choisirChamp = (champ) => { //on utilise une fonction interne pour prendre la reponse de l'utlisateur comme champ finale
         if (arbitrages[champ] !== undefined && arbitrages[champ].trim() !== "") {
-            return arbitrages[champ].trim();
+            return arbitrages[champ].trim(); // on renvoie le champs choisie par l'utilisateur si elle est définie et non vide
         }
         for (const p of groupe) { //on parcourt les fiches prospect et on garde le premier champ non vide
             if (p[champ] && p[champ].trim() !== "") {
-                return p[champ].trim();
+                return p[champ].trim(); // si l'utilisateur n'a pas fait de choix, on prend le premier champ non vide du groupe de fiches prospect
             }
         }
         return ""; // si l'ensemble des fiches ont ce champ vide, on renvoie rien ""
@@ -162,28 +170,38 @@ function fusionnerGroupe(groupe, arbitrages = {}) {
     // Consolidation et dédoublonnage des téléphones normalisés
     const telsUniques = new Set(); // on creer un tableau de numero unique donc pas de doublons possible
     for (const p of groupe) { //on parcourt nos fiches prospect du groupe
-        for (const brut of [p.tel1, p.tel2]) { // pour chacune des 2 numeros de telephone associée a un prospect, on lui applique la fonction normalizePhone() et si le numero est correct on le met dans notre tableau telsUnique
+        for (const brut of [p.tel1, p.tel2]) { // pour chacun des 2 numeros de telephone associée a un prospect, on lui applique la fonction normalizePhone() et si le numero est correct on le met dans notre tableau telsUnique
             const propre = normalizePhone(brut);
             if (propre) {
                 telsUniques.add(propre);
             }
         }
     }
-    const listeTels = Array.from(telsUniques); // on transforme notre tableau pour pouvoir lire les case 0(pour tel1) et 1 (pour tel2) d'une fiche
+    const listeTels = Array.from(telsUniques); // on transforme notre Set (qui n'a pas index) en un Tableau pour pouvoir lire les case 0(pour tel1) et 1 (pour tel2) d'une fiche 
     const tel1 = listeTels[0] || "";
     const tel2 = listeTels[1] || "";
+    const telsSupplementaires = listeTels.slice(2); // on recupere les numeros de telephone supplementaire si il y en a plus de 2 pour eviter toute perte d'information  
 
     // Fusion des remarques distinctes
     const remarquesDistinctes = [];
     for (const p of groupe) {
-        if (p.remarque && p.remarque.trim() !== "") { // la remarque associee a notre fiche n'est pas vide 
-            const remPropre = p.remarque.trim();
-            if (!remarquesDistinctes.includes(remPropre)) { // cette remarque du n'est pas deja presente dans notre liste
-                remarquesDistinctes.push(remPropre); // on la met dans notre liste
+        if (p.remarque && p.remarque.trim() !== "") { // la remarque associee a notre fiche existe et n'est pas vide 
+            const sousNotes = p.remarque.split(";").map(r => r.trim()).filter(Boolean); //on decoupe notre remarque avec .split() selon le symbole ";" puis on retire les espaces avec .trim() et on filtre les remarques vides avec .filter(Boolean)
+            for (const note of sousNotes) {
+                if (!remarquesDistinctes.includes(note)) {
+                    remarquesDistinctes.push(note); // on la met dans notre liste
             }
         }
     }
-    const remarque = remarquesDistinctes.join(" ; "); // on fait la somme des remarques de cette liste en les separant par ";"(d'apres le format attendu) puis on met cette chaine dans la variable remarque
+    }
+
+    // Sauvegarde des téléphones au-delà de 2 dans remarque (zéro perte d'information)
+    if (telsSupplementaires.length > 0) {
+        remarquesDistinctes.push(`Autres tél : ${telsSupplementaires.join(", ")}`);
+    }
+
+
+    const remarque = remarquesDistinctes.join(" ; "); // on fait la somme des remarques en les separant par ";" cela nous permet de garder le bloc de telephone a part 
 
     return new Prospect(  // on renvoie un prospect avec les 9 arguments dans l'ordre attendu
         choisirChamp("domaine"),
@@ -264,14 +282,14 @@ function extraireDateRemarque(remarque) {
 
     const datesTrouvees = [];
 
-    // 1. Format JJ/MM/AA ou JJ/MM/AAAA
-    const regexFR = /\b(\d{2})\/(\d{2})\/(\d{2,4})\b/g;
+    // 1. Format JJ/MM/AA
+    const regexFR = /\b(\d{2})\/(\d{2})\/(\d{2})\b/g;
     let match;
     while ((match = regexFR.exec(remarque)) !== null) {
         const jour = parseInt(match[1], 10);
         const mois = parseInt(match[2], 10) - 1;
         const anneeStr = match[3];
-        const anneeComplete = anneeStr.length === 2 ? 2000 + parseInt(anneeStr, 10) : parseInt(anneeStr, 10);
+        const anneeComplete = 2000 + parseInt(anneeStr, 10);
 
         const dateValide = creerDateValide(anneeComplete, mois, jour);
         if (dateValide !== null) {
@@ -279,13 +297,13 @@ function extraireDateRemarque(remarque) {
         }
     }
 
-    // 2. Format ISO AA-MM-JJ ou AAAA-MM-JJ
-    const regexISO = /\b(\d{2,4})-(\d{2})-(\d{2})\b/g;
+    // 2. Format ISO AA-MM-JJ 
+    const regexISO = /\b(\d{2})-(\d{2})-(\d{2})\b/g;
     while ((match = regexISO.exec(remarque)) !== null) {
         const anneeStr = match[1];
         const mois = parseInt(match[2], 10) - 1;
         const jour = parseInt(match[3], 10);
-        const anneeComplete = anneeStr.length === 2 ? 2000 + parseInt(anneeStr, 10) : parseInt(anneeStr, 10);
+        const anneeComplete = 2000 + parseInt(anneeStr, 10);
 
         const dateValide = creerDateValide(anneeComplete, mois, jour);
         if (dateValide !== null) {
@@ -328,9 +346,63 @@ function trierParDateRemarque(listeProspects, ordre = "desc") {
 }
 
 
+/*
+  EF05 : Extrait toutes les notes datées individuelles sur l'ensemble des prospects
+  et retourne une chronologie triée du plus ancien au plus récent ("asc").
+  @param {Prospect[]} listeProspects
+  @param {"asc" | "desc"} ordre - "asc" par défaut (du plus ancien au plus récent)
+  @returns {Array<{ date: Date, dateFormatee: string, prospect: Prospect, texte: string }>}
+*/
 
 
-module.exports = { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque} ; //on exporte un objet contenant les fonctions 
+
+function extraireChronologieNotes(listeProspects, ordre = "asc") {
+    const chronologie = [];
+
+    for (const prospect of listeProspects) {
+        if (!prospect.remarque || prospect.remarque.trim() === "") { //le champ remarque associee au prospect est vide ou n'existe pas, on passe au prospect suivant
+            continue;
+        }
+
+        const notes = prospect.remarque
+            .split(";") // on decoupe la chaine remarque selon ";"
+            .map(n => n.trim()) // on retire les espaces en debut et fin de chaine avec .trim()
+            .filter(Boolean); // on filtre les remarques vides ("" ou "   ") avec .filter(Boolean)
+
+        for (const note of notes) {
+            const dateNote = extraireDateRemarque(note);    // on utilise la fonction extraireDateRemarque() pour recuperer la date de la remarque, si elle existe, sinon on recupere null
+            if (dateNote !== null) {    // si la date est valide, on cree un objet avec la date, le prospect et le texte de la remarque sans la date
+                const textePropre = note.replace(/^\d{2}\/\d{2}\/\d{2}\s*-\s*/, "").trim();     // on remplace la date au debut de la chaine par une chaine vide et on enleve les espaces en debut et fin de chaine avec .trim()
+                const jour = String(dateNote.getDate()).padStart(2, "0"); //on convertit notre jour en chaine de caractere et on ajoute un 0 devant le jour si il est inferieur a 10 avec .padStart(2, "0")
+                const mois = String(dateNote.getMonth() + 1).padStart(2, "0");
+                const annee = String(dateNote.getFullYear()).slice(-2); //on extrait les 2 derniers chiffres de l'année avec .slice(-2)
+
+                chronologie.push({
+                    date: dateNote,
+                    dateFormatee: `${jour}/${mois}/${annee}`,
+                    prospect,
+                    texte: textePropre
+                });
+            }
+        }
+    }
+
+    chronologie.sort((a, b) => {
+        return ordre === "desc"
+            ? b.date.getTime() - a.date.getTime() // du plus recent au plus ancien
+            : a.date.getTime() - b.date.getTime(); // sinon on garde le tri par defaut du plus ancien au plus recent
+    });
+
+    return chronologie;
+}
+
+
+
+
+
+
+
+module.exports = { sontDoublons, analyserDoublons, detecterConflits, fusionnerGroupe, fusionnerDoublons, creerDateValide, extraireDateRemarque, trierParDateRemarque, extraireChronologieNotes} ; //on exporte un objet contenant les fonctions 
 
 
 
