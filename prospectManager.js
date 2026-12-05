@@ -145,6 +145,20 @@ function detecterConflits(groupe) {
 
 
 
+
+/**
+ * Retourne la date du jour au format JJ/MM/AA conforme à la grammaire ABNF BaseProspect.
+ * @returns {string}
+ */
+function obtenirDateDuJourFormatee() {
+    const aujourdhui = new Date();
+    const jour = String(aujourdhui.getDate()).padStart(2, "0");
+    const mois = String(aujourdhui.getMonth() + 1).padStart(2, "0");
+    const annee = String(aujourdhui.getFullYear()).slice(-2);
+    return `${jour}/${mois}/${annee}`;
+}
+
+
 // Apres avoir detecter les conflits dans un groupe, on souahite fusionner ce meme groupe en renvoyer une seule fiche prospect
 
 /*
@@ -155,55 +169,62 @@ function detecterConflits(groupe) {
 
 
 function fusionnerGroupe(groupe, arbitrages = {}) {
-    const choisirChamp = (champ) => { //on utilise une fonction interne pour prendre la reponse de l'utlisateur comme champ finale
+    const choisirChamp = (champ) => { // on utilise une fonction interne pour prendre la reponse de l'utilisateur comme champ final
         if (arbitrages[champ] !== undefined && arbitrages[champ].trim() !== "") {
-            return arbitrages[champ].trim(); // on renvoie le champs choisie par l'utilisateur si elle est définie et non vide
+            return arbitrages[champ].trim(); // on renvoie le champ choisi par l'utilisateur s'il est défini et non vide
         }
-        for (const p of groupe) { //on parcourt les fiches prospect et on garde le premier champ non vide
+        for (const p of groupe) { // on parcourt les fiches prospect et on garde le premier champ non vide
             if (p[champ] && p[champ].trim() !== "") {
-                return p[champ].trim(); // si l'utilisateur n'a pas fait de choix, on prend le premier champ non vide du groupe de fiches prospect
+                return p[champ].trim(); // si l'utilisateur n'a pas fait de choix, on prend le premier champ non vide du groupe
             }
         }
         return ""; // si l'ensemble des fiches ont ce champ vide, on renvoie rien ""
     };
 
     // Consolidation et dédoublonnage des téléphones normalisés
-    const telsUniques = new Set(); // on creer un tableau de numero unique donc pas de doublons possible
-    for (const p of groupe) { //on parcourt nos fiches prospect du groupe
-        for (const brut of [p.tel1, p.tel2]) { // pour chacun des 2 numeros de telephone associée a un prospect, on lui applique la fonction normalizePhone() et si le numero est correct on le met dans notre tableau telsUnique
+    const telsUniques = new Set(); // on crée un ensemble de numéros uniques donc pas de doublons possibles
+    for (const p of groupe) { // on parcourt nos fiches prospect du groupe
+        for (const brut of [p.tel1, p.tel2]) { // pour chacun des 2 numéros de téléphone associés à un prospect, on applique normalizePhone()
             const propre = normalizePhone(brut);
             if (propre) {
                 telsUniques.add(propre);
             }
         }
     }
-    const listeTels = Array.from(telsUniques); // on transforme notre Set (qui n'a pas index) en un Tableau pour pouvoir lire les case 0(pour tel1) et 1 (pour tel2) d'une fiche 
+    const listeTels = Array.from(telsUniques); // on transforme notre Set en Tableau pour lire les cases 0 (tel1) et 1 (tel2)
     const tel1 = listeTels[0] || "";
     const tel2 = listeTels[1] || "";
-    const telsSupplementaires = listeTels.slice(2); // on recupere les numeros de telephone supplementaire si il y en a plus de 2 pour eviter toute perte d'information  
+    const telsSupplementaires = listeTels.slice(2); // on récupère les numéros supplémentaires s'il y en a plus de 2
 
-    // Fusion des remarques distinctes
+    // Fusion des remarques distinctes avec mise en conformité ABNF
+    const regexDebutNoteABNF = /^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/([0-9]{2}) [-:] /;
+    const dateJour = obtenirDateDuJourFormatee();
     const remarquesDistinctes = [];
+
     for (const p of groupe) {
-        if (p.remarque && p.remarque.trim() !== "") { // la remarque associee a notre fiche existe et n'est pas vide 
-            const sousNotes = p.remarque.split(";").map(r => r.trim()).filter(Boolean); //on decoupe notre remarque avec .split() selon le symbole ";" puis on retire les espaces avec .trim() et on filtre les remarques vides avec .filter(Boolean)
+        if (p.remarque && p.remarque.trim() !== "") { // la remarque associée à notre fiche existe et n'est pas vide
+            const sousNotes = p.remarque.split(";").map(r => r.trim()).filter(Boolean); // on découpe selon ";" puis on nettoie les espaces et les vides
             for (const note of sousNotes) {
-                if (!remarquesDistinctes.includes(note)) {
-                    remarquesDistinctes.push(note); // on la met dans notre liste
+                // Si la note (ex. issue d'une vCard) n'a pas de date au début, on ajoute la date du jour
+                const noteConforme = regexDebutNoteABNF.test(note)
+                    ? note
+                    : `${dateJour} - ${note}`;
+
+                if (!remarquesDistinctes.includes(noteConforme)) {
+                    remarquesDistinctes.push(noteConforme); // on ajoute la note conforme dans notre liste
+                }
             }
         }
     }
-    }
 
-    // Sauvegarde des téléphones au-delà de 2 dans remarque (zéro perte d'information)
+    // Conservation des numéros excédentaires (3e téléphone et suivants) au format ABNF valide
     if (telsSupplementaires.length > 0) {
-        remarquesDistinctes.push(`Autres tél : ${telsSupplementaires.join(", ")}`);
+        remarquesDistinctes.push(`${dateJour} - Autres tél : ${telsSupplementaires.join(", ")}`);
     }
 
+    const remarque = remarquesDistinctes.join(" ; "); // on assemble les remarques en les séparant par " ; "
 
-    const remarque = remarquesDistinctes.join(" ; "); // on fait la somme des remarques en les separant par ";" cela nous permet de garder le bloc de telephone a part 
-
-    return new Prospect(  // on renvoie un prospect avec les 9 arguments dans l'ordre attendu
+    return new Prospect( // on renvoie un prospect avec les 9 arguments dans l'ordre attendu
         choisirChamp("domaine"),
         choisirChamp("nom"),
         choisirChamp("prenom"),
@@ -216,9 +237,7 @@ function fusionnerGroupe(groupe, arbitrages = {}) {
     );
 }
 
-
 //* Enfin on applique la fonction fusionnerGroupe() sur la liste de Doublons renvoyer par la function AnalyserDoublons() puis on ajoute la liste de fiche unique a celle que l'on recupera dans la fonction fusionnerDoublons
-
 
 
 /*
@@ -228,6 +247,8 @@ function fusionnerGroupe(groupe, arbitrages = {}) {
   @param {Object[]} listeArbitrages - Tableau des objets d'arbitrage aligné par index sur groupesDoublons qui recupere le choix de l'utlisateur pour chaque groupe
   @returns {Prospect[]} La liste complète des prospects prêts pour la vérification finale et l'export
 */
+
+
 function fusionnerDoublons(uniques, groupesDoublons, listeArbitrages = []) {
     const resultat = [...uniques]; // on met tous les elements de la liste unique dans la variable resultat en utlisant [...uniques] pour avoir une copie de la liste sans la modifier
 
@@ -243,9 +264,9 @@ function fusionnerDoublons(uniques, groupesDoublons, listeArbitrages = []) {
 
 
 
-/* EF05 : exctraction de la date plus recente present dans le champ remarque puis le tri de la liste des prospects de la plus recent a la plus ancienne
+/* EF05 : exctraction de la date plus recente presente dans le champ remarque puis le tri de la liste des prospects de la plus recent a la plus ancienne
 
-On extrait d'abor la date la plus recente dans le champ remarque d'un objet prospect avec la fonction extraireDateRemarque()
+On extrait d'abord la date la plus recente dans le champ remarque d'un objet prospect avec la fonction extraireDateRemarque()
 
 @param {string} remarque : le texte du champ remarque
 @returns {Date | null} : l'objet Date correspondant ou null si aucune date valide n'est trouvee
@@ -257,6 +278,8 @@ On extrait d'abor la date la plus recente dans le champ remarque d'un objet pros
   Vérifie qu'une date existe réellement dans le calendrier
   (bloque les erreurs humain que regex laisse passer comme "31/02/2026" ou "99/99/2026").
 */
+
+
 function creerDateValide(annee, mois, jour) {
     const dateObj = new Date(annee, mois, jour);
     // On vérifie que la date n'est pas NaN ET que JavaScript n'a pas fait de débordement automatique sur le mois ou le jour suivant
@@ -271,10 +294,13 @@ function creerDateValide(annee, mois, jour) {
     return null;
 }
 
+
 /*
   Utilitaire EF05 : Extrait la date la plus récente trouvée dans une remarque.
   Reconnaît les formats JJ/MM/AAAA (ex: 15/11/2026) et AAAA-MM-JJ (ex: 2026-11-15).
 */
+
+
 function extraireDateRemarque(remarque) {
     if (!remarque || remarque.trim() === "") {
         return null;
@@ -355,7 +381,6 @@ function trierParDateRemarque(listeProspects, ordre = "desc") {
 */
 
 
-
 function extraireChronologieNotes(listeProspects, ordre = "asc") {
     const chronologie = [];
 
@@ -372,7 +397,7 @@ function extraireChronologieNotes(listeProspects, ordre = "asc") {
         for (const note of notes) {
             const dateNote = extraireDateRemarque(note);    // on utilise la fonction extraireDateRemarque() pour recuperer la date de la remarque, si elle existe, sinon on recupere null
             if (dateNote !== null) {    // si la date est valide, on cree un objet avec la date, le prospect et le texte de la remarque sans la date
-                const textePropre = note.replace(/^\d{2}\/\d{2}\/\d{2}\s*-\s*/, "").trim();     // on remplace la date au debut de la chaine par une chaine vide et on enleve les espaces en debut et fin de chaine avec .trim()
+                const textePropre = note.replace(/^\d{2}\/\d{2}\/\d{2}\s*[-:]\s*/, "").trim();     // on remplace la date au debut de la chaine par une chaine vide et on enleve les espaces en debut et fin de chaine avec .trim()
                 const jour = String(dateNote.getDate()).padStart(2, "0"); //on convertit notre jour en chaine de caractere et on ajoute un 0 devant le jour si il est inferieur a 10 avec .padStart(2, "0")
                 const mois = String(dateNote.getMonth() + 1).padStart(2, "0");
                 const annee = String(dateNote.getFullYear()).slice(-2); //on extrait les 2 derniers chiffres de l'année avec .slice(-2)
