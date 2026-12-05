@@ -18,7 +18,8 @@ const VCardExporter = require('./vCardExporter');
 const {
     analyserDoublons,
     detecterConflits,
-    fusionnerDoublons
+    fusionnerDoublons,
+    extraireChronologieNotes
 } = require('./prospectManager');
 
 // Liste des domaines autorisés
@@ -63,6 +64,7 @@ function afficherAide() {
     console.log("  node cli.js import-vcard contacts.vcf sortie.txt");
     console.log("  node cli.js stats fichier.txt");
     console.log("  node cli.js export-vcard fichier.txt contacts.vcf");
+    console.log("  node cli.js chronologie fichier.txt [asc|desc]");
 
     console.log("\nDescription :");
     console.log("  import-vcard : importer des contacts vCard");
@@ -70,6 +72,7 @@ function afficherAide() {
     console.log("  --help       : afficher l'aide");
     console.log("  export-vcard : exporter les contacts vers un fichier vCard");
     console.log("=================================\n");
+    console.log("  chronologie  : afficher la chronologie des remarques");
     
 }
 
@@ -515,7 +518,55 @@ function genererGraphique(donnees) {
     console.log("Graphique créé : statistiques.html");
 }
 
+// Fonction pour afficher la chronologie des remarques des prospects
+function afficherChronologie(fichier, ordre = "asc") {
 
+    // Vérifier que le fichier existe
+    if (!fs.existsSync(fichier)) {
+        console.log("Le fichier BaseProspect est introuvable.");
+        return;
+    }
+
+    // Lire et analyser le fichier BaseProspect
+    const contenu = fs.readFileSync(fichier, 'utf8');
+    const parseur = new BaseProspectParser(fichier);
+    const resultat = parseur.parse(contenu);
+
+    afficherMessages("Avertissements", resultat.warnings);
+    afficherMessages("Erreurs", resultat.errors);
+
+    if (resultat.errors.length > 0) {
+        console.log("Impossible d'afficher la chronologie : le fichier contient des erreurs.");
+        return;
+    }
+
+    // Extraire les remarques datées et les trier
+    const chronologie = extraireChronologieNotes(resultat.prospects, ordre);
+
+    console.log("\n========== CHRONOLOGIE DES PROSPECTS ==========");
+
+    if (chronologie.length === 0) {
+        console.log("Aucune remarque datée n'a été trouvée.");
+        console.log("===============================================");
+        return;
+    }
+
+    if (ordre === "asc") {
+        console.log("\nOrdre : du plus ancien au plus récent\n");
+    } else {
+        console.log("\nOrdre : du plus récent au plus ancien\n");
+    }
+
+    // Afficher chaque événement
+    for (const evenement of chronologie) {
+        console.log(evenement.dateFormatee + " | " + evenement.prospect.domaine);
+        console.log("    " + evenement.texte);
+        console.log("");
+    }
+
+    console.log("===============================================");
+    console.log("Nombre d'événements : " + chronologie.length);
+}
 // Fonction principale du programme
 async function main() {
     const argumentsCommande = process.argv;
@@ -556,6 +607,21 @@ async function main() {
             await exporterVCard(fichierEntree, fichierSortie);
         }
     }
+
+    else if (commande === 'chronologie') {
+    const fichier = argumentsCommande[3];
+    const ordre = argumentsCommande[4] || "asc";
+
+    if (fichier === undefined) {
+        console.log("Utilisation : node cli.js chronologie fichier.txt [asc|desc]");
+    }
+    else if (ordre !== "asc" && ordre !== "desc") {
+        console.log("Ordre incorrect. Utilisez 'asc' ou 'desc'.");
+    }
+    else {
+        afficherChronologie(fichier, ordre);
+    }
+}
 
      else {
         console.log("Commande inconnue : " + commande);
