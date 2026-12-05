@@ -11,6 +11,7 @@ const readline = require('readline');
 const VCardParser = require('./vCardParser');
 const BaseProspectParser = require('./baseProspectParser');
 const BaseProspectExporter = require('./baseProspectExporter');
+const { calculerStatistiques } = require('./statistics');
 
 // Importation des fonctions de gestion des doublons
 const {
@@ -264,30 +265,32 @@ function afficherStatistiques(fichier) {
         return;
     }
 
-    console.log("\n===== STATISTIQUES PAR DOMAINE =====");
+    
+console.log("\n===== STATISTIQUES PAR DOMAINE =====");
 
-    let total = 0;
-    const donneesGraphique = [];
+// Calculer les statistiques pour les 13 domaines
+const donneesGraphique = calculerStatistiques(
+    resultat.prospects,
+    domainesValides
+);
 
-    // Parcours des 13 domaines
-    for (let i = 0; i < domainesValides.length; i++) {
-        let nombre = 0;
+// Afficher les résultats dans le terminal
+let total = 0;
 
-        for (let j = 0; j < resultat.prospects.length; j++) {
-            if (resultat.prospects[j].domaine === domainesValides[i]) {
-                nombre++;
-            }
-        }
+for (let i = 0; i < donneesGraphique.length; i++) {
+    const statistique = donneesGraphique[i];
 
-        console.log(domainesValides[i] + " : " + nombre);
-        total = total + nombre;
+    console.log(statistique.domaine + " : " + statistique.nombre);
 
-        // Ajouter le domaine et son nombre de prospects
-        donneesGraphique.push({
-            domaine: domainesValides[i],
-            nombre: nombre
-        });
-    }
+    total += statistique.nombre;
+}
+
+console.log("------------------------------------");
+console.log("Total des prospects : " + total);
+
+// Générer le graphique à partir des statistiques calculées
+genererGraphique(donneesGraphique);
+
 
     console.log("------------------------------------");
     console.log("Total des prospects : " + total);
