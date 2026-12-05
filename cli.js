@@ -71,8 +71,9 @@ function afficherAide() {
     console.log("  stats        : afficher les statistiques par domaine");
     console.log("  --help       : afficher l'aide");
     console.log("  export-vcard : exporter les contacts vers un fichier vCard");
-    console.log("=================================\n");
     console.log("  chronologie  : afficher la chronologie des remarques");
+    console.log("=================================\n");
+    
     
 }
 
