@@ -12,6 +12,7 @@ const VCardParser = require('./vCardParser');
 const BaseProspectParser = require('./baseProspectParser');
 const BaseProspectExporter = require('./baseProspectExporter');
 const { calculerStatistiques } = require('./statistics');
+const VCardExporter = require('./vCardExporter');
 
 // Importation des fonctions de gestion des doublons
 const {
@@ -61,12 +62,14 @@ function afficherAide() {
     console.log("  node cli.js --help");
     console.log("  node cli.js import-vcard contacts.vcf sortie.txt");
     console.log("  node cli.js stats fichier.txt");
+    console.log("  node cli.js export-vcard fichier.txt contacts.vcf");
 
     console.log("\nDescription :");
     console.log("  import-vcard : importer des contacts vCard");
     console.log("  stats        : afficher les statistiques par domaine");
     console.log("  --help       : afficher l'aide");
     console.log("=================================\n");
+    console.log("  export-vcard : exporter les contacts vers un fichier vCard");
 }
 
 // Fonction pour afficher les erreurs et les avertissements
@@ -241,6 +244,296 @@ async function importerVCard(fichierEntree, fichierSortie) {
     console.log("Nombre de prospects après fusion : " + prospectsFusionnes.length);
     console.log("Fichier créé : " + fichierSortie);
 }
+
+
+// Fonction pour exporter les prospects BaseProspect vers un fichier vCard
+async function exporterVCard(fichierEntree, fichierSortie) {
+
+    // Vérifier que le fichier source existe
+    if (!fs.existsSync(fichierEntree)) {
+        console.log("Le fichier BaseProspect est introuvable.");
+        return;
+    }
+
+    // Éviter d'écraser un fichier déjà existant
+    if (fs.existsSync(fichierSortie)) {
+        console.log("Le fichier de sortie existe déjà. Choisissez un autre nom.");
+        return;
+    }
+
+    // Lire le fichier BaseProspect
+    const contenu = fs.readFileSync(fichierEntree, 'utf8');
+
+    // Vérifier la conformité du fichier
+    const parseur = new BaseProspectParser(fichierEntree);
+    const resultat = parseur.parse(contenu);
+
+    afficherMessages("Avertissements", resultat.warnings);
+    afficherMessages("Erreurs", resultat.errors);
+
+    if (resultat.errors.length > 0) {
+        console.log("\nL'exportation est interrompue : le fichier contient des erreurs.");
+        return;
+    }
+
+    if (resultat.prospects.length === 0) {
+        console.log("Aucun prospect disponible pour l'exportation.");
+        return;
+    }
+
+    // Récupérer les domaines présents dans le fichier
+    const domainesDisponibles = resultat.domains;
+
+    if (domainesDisponibles.length === 0) {
+        console.log("Aucun domaine disponible pour l'exportation.");
+        return;
+    }
+
+    // Demander à l'utilisateur de choisir un domaine
+    console.log("\nDomaines disponibles dans le fichier :");
+
+    for (let i = 0; i < domainesDisponibles.length; i++) {
+        console.log((i + 1) + ". " + domainesDisponibles[i]);
+    }
+
+    let choix = 0;
+
+    while (!Number.isInteger(choix) ||
+           choix < 1 ||
+           choix > domainesDisponibles.length) {
+
+        const reponse = await poserQuestion("Choisissez le domaine à exporter : ");
+        choix = Number(reponse);
+
+        if (!Number.isInteger(choix) ||
+            choix < 1 ||
+            choix > domainesDisponibles.length) {
+            console.log("Choix incorrect. Veuillez recommencer.");
+        }
+    }
+
+    const domaineChoisi = domainesDisponibles[choix - 1];
+
+    // Préparer l'exportation des prospects du domaine choisi
+    const exporteur = new VCardExporter();
+
+    const resultatExport = exporteur.export(
+        resultat.prospects,
+        { domains: [domaineChoisi] }
+    );
+
+    afficherMessages("Erreurs d'exportation", resultatExport.errors);
+
+    if (resultatExport.content === null) {
+        console.log("Le fichier vCard n'a pas pu être généré.");
+        return;
+    }
+
+    // Écrire le fichier vCard sans modifier le fichier source
+    fs.writeFileSync(fichierSortie, resultatExport.content, 'utf8');
+
+    const nombreExportes = resultat.prospects.filter(function(prospect) {
+        return prospect.domaine === domaineChoisi;
+    }).length;
+
+    console.log("\nExportation terminée avec succès !");
+    console.log("Domaine exporté : " + domaineChoisi);
+    console.log("Nombre de contacts exportés : " + nombreExportes);
+    console.log("Fichier créé : " + fichierSortie);
+}
+
+// Fonction pour exporter les prospects BaseProspect vers un fichier vCard
+async function exporterVCard(fichierEntree, fichierSortie) {
+
+    // Vérifier que le fichier source existe
+    if (!fs.existsSync(fichierEntree)) {
+        console.log("Le fichier BaseProspect est introuvable.");
+        return;
+    }
+
+    // Éviter d'écraser un fichier déjà existant
+    if (fs.existsSync(fichierSortie)) {
+        console.log("Le fichier de sortie existe déjà. Choisissez un autre nom.");
+        return;
+    }
+
+    // Lire le fichier BaseProspect
+    const contenu = fs.readFileSync(fichierEntree, 'utf8');
+
+    // Vérifier la conformité du fichier
+    const parseur = new BaseProspectParser(fichierEntree);
+    const resultat = parseur.parse(contenu);
+
+    afficherMessages("Avertissements", resultat.warnings);
+    afficherMessages("Erreurs", resultat.errors);
+
+    if (resultat.errors.length > 0) {
+        console.log("\nL'exportation est interrompue : le fichier contient des erreurs.");
+        return;
+    }
+
+    if (resultat.prospects.length === 0) {
+        console.log("Aucun prospect disponible pour l'exportation.");
+        return;
+    }
+
+    // Récupérer les domaines présents dans le fichier
+    const domainesDisponibles = resultat.domains;
+
+    if (domainesDisponibles.length === 0) {
+        console.log("Aucun domaine disponible pour l'exportation.");
+        return;
+    }
+
+    // Demander à l'utilisateur de choisir un domaine
+    console.log("\nDomaines disponibles dans le fichier :");
+
+    for (let i = 0; i < domainesDisponibles.length; i++) {
+        console.log((i + 1) + ". " + domainesDisponibles[i]);
+    }
+
+    let choix = 0;
+
+    while (!Number.isInteger(choix) ||
+           choix < 1 ||
+           choix > domainesDisponibles.length) {
+
+        const reponse = await poserQuestion("Choisissez le domaine à exporter : ");
+        choix = Number(reponse);
+
+        if (!Number.isInteger(choix) ||
+            choix < 1 ||
+            choix > domainesDisponibles.length) {
+            console.log("Choix incorrect. Veuillez recommencer.");
+        }
+    }
+
+    const domaineChoisi = domainesDisponibles[choix - 1];
+
+    // Préparer l'exportation des prospects du domaine choisi
+    const exporteur = new VCardExporter();
+
+    const resultatExport = exporteur.export(
+        resultat.prospects,
+        { domains: [domaineChoisi] }
+    );
+
+    afficherMessages("Erreurs d'exportation", resultatExport.errors);
+
+    if (resultatExport.content === null) {
+        console.log("Le fichier vCard n'a pas pu être généré.");
+        return;
+    }
+
+    // Écrire le fichier vCard sans modifier le fichier source
+    fs.writeFileSync(fichierSortie, resultatExport.content, 'utf8');
+
+    const nombreExportes = resultat.prospects.filter(function(prospect) {
+        return prospect.domaine === domaineChoisi;
+    }).length;
+
+    console.log("\nExportation terminée avec succès !");
+    console.log("Domaine exporté : " + domaineChoisi);
+    console.log("Nombre de contacts exportés : " + nombreExportes);
+    console.log("Fichier créé : " + fichierSortie);
+}
+
+// Fonction pour exporter les prospects BaseProspect vers un fichier vCard
+async function exporterVCard(fichierEntree, fichierSortie) {
+
+    // Vérifier que le fichier source existe
+    if (!fs.existsSync(fichierEntree)) {
+        console.log("Le fichier BaseProspect est introuvable.");
+        return;
+    }
+
+    // Éviter d'écraser un fichier déjà existant
+    if (fs.existsSync(fichierSortie)) {
+        console.log("Le fichier de sortie existe déjà. Choisissez un autre nom.");
+        return;
+    }
+
+    // Lire le fichier BaseProspect
+    const contenu = fs.readFileSync(fichierEntree, 'utf8');
+
+    // Vérifier la conformité du fichier
+    const parseur = new BaseProspectParser(fichierEntree);
+    const resultat = parseur.parse(contenu);
+
+    afficherMessages("Avertissements", resultat.warnings);
+    afficherMessages("Erreurs", resultat.errors);
+
+    if (resultat.errors.length > 0) {
+        console.log("\nL'exportation est interrompue : le fichier contient des erreurs.");
+        return;
+    }
+
+    if (resultat.prospects.length === 0) {
+        console.log("Aucun prospect disponible pour l'exportation.");
+        return;
+    }
+
+    // Récupérer les domaines présents dans le fichier
+    const domainesDisponibles = resultat.domains;
+
+    if (domainesDisponibles.length === 0) {
+        console.log("Aucun domaine disponible pour l'exportation.");
+        return;
+    }
+
+    // Demander à l'utilisateur de choisir un domaine
+    console.log("\nDomaines disponibles dans le fichier :");
+
+    for (let i = 0; i < domainesDisponibles.length; i++) {
+        console.log((i + 1) + ". " + domainesDisponibles[i]);
+    }
+
+    let choix = 0;
+
+    while (!Number.isInteger(choix) ||
+           choix < 1 ||
+           choix > domainesDisponibles.length) {
+
+        const reponse = await poserQuestion("Choisissez le domaine à exporter : ");
+        choix = Number(reponse);
+
+        if (!Number.isInteger(choix) ||
+            choix < 1 ||
+            choix > domainesDisponibles.length) {
+            console.log("Choix incorrect. Veuillez recommencer.");
+        }
+    }
+
+    const domaineChoisi = domainesDisponibles[choix - 1];
+
+    // Préparer l'exportation des prospects du domaine choisi
+    const exporteur = new VCardExporter();
+
+    const resultatExport = exporteur.export(
+        resultat.prospects,
+        { domains: [domaineChoisi] }
+    );
+
+    afficherMessages("Erreurs d'exportation", resultatExport.errors);
+
+    if (resultatExport.content === null) {
+        console.log("Le fichier vCard n'a pas pu être généré.");
+        return;
+    }
+
+    // Écrire le fichier vCard sans modifier le fichier source
+    fs.writeFileSync(fichierSortie, resultatExport.content, 'utf8');
+
+    const nombreExportes = resultat.prospects.filter(function(prospect) {
+        return prospect.domaine === domaineChoisi;
+    }).length;
+
+    console.log("\nExportation terminée avec succès !");
+    console.log("Domaine exporté : " + domaineChoisi);
+    console.log("Nombre de contacts exportés : " + nombreExportes);
+    console.log("Fichier créé : " + fichierSortie);
+}
+
 
 
 // Fonction pour afficher les statistiques par domaine
@@ -446,7 +739,18 @@ async function main() {
         }
     }
 
-    else {
+    else if (commande === 'export-vcard') {
+        const fichierEntree = argumentsCommande[3];
+        const fichierSortie = argumentsCommande[4];
+
+        if (fichierEntree === undefined || fichierSortie === undefined) {
+            console.log("Utilisation : node cli.js export-vcard fichier.txt contacts.vcf");
+        } else {
+            await exporterVCard(fichierEntree, fichierSortie);
+        }
+    }
+
+     else {
         console.log("Commande inconnue : " + commande);
         console.log("Utilisez node cli.js --help pour afficher l'aide.");
     }
