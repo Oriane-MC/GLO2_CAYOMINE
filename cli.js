@@ -5,6 +5,7 @@
 
 // Importation des modules
 const fs = require('fs');
+const path = require('path');
 const readline = require('readline');
 
 // Importation des fichiers du projet
@@ -22,37 +23,218 @@ const {
     extraireChronologieNotes
 } = require('./prospectManager');
 
-// Liste des domaines autorisés
+// Liste des domaines autorisÃ©s
 const domainesValides = [
     'Nettoyage de locaux',
-    'Portiques de sécurité',
-    'Sécurité électronique',
+    'Portiques de sÃ©curitÃ©',
+    'SÃ©curitÃ© Ã©lectronique',
     'Transport (fret et express)',
-    'Travaux et aménagement',
-    'Véhicules Utilitaires Légers',
+    'Travaux et amÃ©nagement',
+    'VÃ©hicules Utilitaires LÃ©gers',
     'Transport',
-    'Comptabilité et gestion',
+    'ComptabilitÃ© et gestion',
     'Cession et transmission entreprise',
-    'Permanence Téléphonique',
+    'Permanence TÃ©lÃ©phonique',
     'Recouvrement amiable et judiciaire',
-    'Boissons et fontaine à eau',
+    'Boissons et fontaine Ã  eau',
     'Imprimante Multifonction & Photocopieur'
 ];
 
-// Création de l'interface pour poser des questions
+// CrÃ©ation de l'interface pour poser des questions
 const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout
 });
 
-// Fonction pour poser une question à l'utilisateur
+// Si l'entrÃ©e est fermÃ©e pendant une question (mode non interactif), on arrÃªte proprement
+let questionEnCours = false;
+rl.on('close', function() {
+    if (questionEnCours) {
+        console.error("\nEntrÃ©e interrompue : opÃ©ration annulÃ©e, aucun fichier produit.");
+        process.exit(1);
+    }
+});
+
+// Fonction pour poser une question Ã  l'utilisateur
 function poserQuestion(question) {
     return new Promise(function(resolve) {
+        questionEnCours = true;
         rl.question(question, function(reponse) {
+            questionEnCours = false;
             resolve(reponse.trim());
         });
     });
 }
+
+// ---------------------------------------------------------------------------
+// Outils communs : erreurs (ENF02/ENF06), fichiers de sortie (ENF03/ENF04), arguments
+// ---------------------------------------------------------------------------
+
+// Affiche une erreur sur stderr et mÃ©morise un code de sortie non nul
+function signalerErreur(message) {
+    console.error(message);
+    process.exitCode = 1;
+}
+
+// Bilan demandÃ© par l'ENF06
+function bilanErreurs(nombre) {
+    signalerErreur("\nAucun fichier produit (" + nombre + (nombre > 1 ? " erreurs)." : " erreur)."));
+}
+
+// Fonction pour afficher les erreurs (stderr) et les avertissements (stdout) avec le fichier et la ligne
+function afficherMessages(titre, messages, enErreur) {
+    if (messages.length > 0) {
+        const afficher = enErreur ? console.error : console.log;
+
+        afficher("\n" + titre);
+
+        for (let i = 0; i < messages.length; i++) {
+            afficher("- " + messages[i].file + ", ligne " + messages[i].line + " : " + messages[i].message);
+        }
+    }
+}
+
+// VÃ©rifie qu'on peut crÃ©er fichierSortie : il ne doit Ãªtre ni un fichier d'entrÃ©e ni un fichier existant
+function sortieAutorisee(fichierSortie, fichiersEntree) {
+    const sortie = path.resolve(fichierSortie);
+
+    for (const entree of fichiersEntree) {
+        if (path.resolve(entree) === sortie) {
+            signalerErreur("Le fichier de sortie \"" + fichierSortie + "\" est aussi un fichier d'entrÃ©e : opÃ©ration annulÃ©e.");
+            return false;
+        }
+    }
+
+    if (fs.existsSync(sortie)) {
+        signalerErreur("Le fichier de sortie \"" + fichierSortie + "\" existe dÃ©jÃ  : choisissez un autre nom (aucun Ã©crasement).");
+        return false;
+    }
+
+    return true;
+}
+
+// Ã‰crit d'abord dans un fichier temporaire puis le renomme (pas de fichier partiel en cas d'interruption)
+function ecrireFichierSecurise(fichierSortie, contenu) {
+    const temporaire = fichierSortie + ".tmp-" + process.pid;
+
+    try {
+        fs.writeFileSync(temporaire, contenu, { encoding: 'utf8', flag: 'wx' });
+        fs.renameSync(temporaire, fichierSortie);
+        return true;
+    } catch (erreur) {
+        try {
+            fs.unlinkSync(temporaire);
+        } catch (e) {
+            // rien Ã  nettoyer
+        }
+        signalerErreur("Impossible d'Ã©crire le fichier " + fichierSortie + " : " + erreur.message);
+        return false;
+    }
+}
+
+// Lit un fichier texte ; renvoie null (avec un message) s'il est introuvable ou illisible
+function lireFichierTexte(fichier) {
+    try {
+        return fs.readFileSync(fichier, 'utf8');
+    } catch (erreur) {
+        signalerErreur("Fichier introuvable ou illisible : " + fichier);
+        return null;
+    }
+}
+
+// Lit et analyse un fichier avec un analyseur (BaseProspectParser ou VCardParser)
+// Affiche avertissements et erreurs ; renvoie { resultat, nbErreurs } ou null si le fichier est illisible
+function analyserFichier(fichier, Analyseur) {
+    const contenu = lireFichierTexte(fichier);
+
+    if (contenu === null) {
+        return null;
+    }
+
+    const resultat = new Analyseur(fichier).parse(contenu);
+
+    afficherMessages("Avertissements", resultat.warnings, false);
+    afficherMessages("Erreurs", resultat.errors, true);
+
+    return { resultat: resultat, nbErreurs: resultat.errors.length };
+}
+
+// Analyse les arguments d'une commande : arguments positionnels + options "--nom valeur"
+function analyserArguments(arguments_, optionsAcceptees) {
+    const positionnels = [];
+    const options = {};
+    let aide = false;
+
+    for (let i = 0; i < arguments_.length; i++) {
+        const argument = arguments_[i];
+
+        if (argument === '-h' || argument === '--help') {
+            aide = true;
+        } else if (argument.startsWith('--')) {
+            const nom = argument.slice(2);
+
+            if (!optionsAcceptees.includes(nom)) {
+                return { erreur: "Option inconnue : " + argument };
+            }
+            if (i + 1 >= arguments_.length) {
+                return { erreur: "L'option " + argument + " attend une valeur." };
+            }
+
+            options[nom] = arguments_[i + 1];
+            i++;
+        } else {
+            positionnels.push(argument);
+        }
+    }
+
+    return { positionnels: positionnels, options: options, aide: aide };
+}
+
+// Transforme "Domaine A,Domaine B" en tableau de domaines valides (null si non fourni)
+function lireListeDomaines(valeur) {
+    if (valeur === undefined) {
+        return { domaines: null };
+    }
+
+    const domaines = valeur.split(',').map(function(d) { return d.trim(); }).filter(Boolean);
+
+    for (const domaine of domaines) {
+        if (!domainesValides.includes(domaine)) {
+            return { erreur: "Domaine inexistant : \"" + domaine + "\"" };
+        }
+    }
+
+    return { domaines: domaines.length > 0 ? domaines : null };
+}
+
+// ---------------------------------------------------------------------------
+// Aide (ENF02)
+// ---------------------------------------------------------------------------
+
+const AIDES = {
+    'import-vcard': [
+        "Utilisation : node cli.js import-vcard [--base base.txt] contacts.vcf [autres.vcf ...] sortie.txt",
+        "  Ajoute les contacts vCard Ã  un fichier BaseProspect (--base) et produit un NOUVEAU fichier sortie.txt.",
+        "  Les domaines manquants et les doublons sont demandÃ©s Ã  l'utilisateur. Aucun fichier existant n'est Ã©crasÃ©."
+    ],
+    'export-vcard': [
+        "Utilisation : node cli.js export-vcard fichier.txt contacts.vcf [--domaines \"Domaine A,Domaine B\"]",
+        "  Produit un fichier vCard Ã  partir d'un BaseProspect (tous les domaines par dÃ©faut)."
+    ],
+    'doublons': [
+        "Utilisation : node cli.js doublons fichier.txt sortie.txt",
+        "  RepÃ¨re les doublons d'un fichier BaseProspect, demande les choix et produit un NOUVEAU fichier sans doublons."
+    ],
+    'stats': [
+        "Utilisation : node cli.js stats fichier.txt [--domaines \"Domaine A,Domaine B\"] [--sortie graphique.html]",
+        "  Affiche le nombre de prospects par domaine et crÃ©e un graphique (statistiques.html par dÃ©faut)."
+    ],
+    'chronologie': [
+        "Utilisation : node cli.js chronologie fichier.txt [asc|desc] [--domaines \"Domaine A,Domaine B\"] [--prospect texte]",
+        "  Affiche les remarques datÃ©es du plus ancien au plus rÃ©cent (asc, par dÃ©faut) ou l'inverse (desc).",
+        "  --prospect filtre sur le nom, le prÃ©nom ou l'entreprise."
+    ]
+};
 
 // Fonction pour afficher l'aide
 function afficherAide() {
@@ -61,34 +243,28 @@ function afficherAide() {
 
     console.log("Commandes disponibles :");
     console.log("  node cli.js --help");
-    console.log("  node cli.js import-vcard contacts.vcf sortie.txt");
-    console.log("  node cli.js stats fichier.txt");
-    console.log("  node cli.js export-vcard fichier.txt contacts.vcf");
-    console.log("  node cli.js chronologie fichier.txt [asc|desc]");
+    console.log("  node cli.js import-vcard [--base base.txt] contacts.vcf [autres.vcf ...] sortie.txt");
+    console.log("  node cli.js export-vcard fichier.txt contacts.vcf [--domaines \"A,B\"]");
+    console.log("  node cli.js doublons fichier.txt sortie.txt");
+    console.log("  node cli.js stats fichier.txt [--domaines \"A,B\"] [--sortie graphique.html]");
+    console.log("  node cli.js chronologie fichier.txt [asc|desc] [--domaines \"A,B\"] [--prospect texte]");
 
     console.log("\nDescription :");
-    console.log("  import-vcard : importer des contacts vCard");
-    console.log("  stats        : afficher les statistiques par domaine");
-    console.log("  --help       : afficher l'aide");
+    console.log("  import-vcard : ajouter des contacts vCard Ã  un BaseProspect (nouveau fichier)");
     console.log("  export-vcard : exporter les contacts vers un fichier vCard");
+    console.log("  doublons     : dÃ©doublonner un fichier BaseProspect (nouveau fichier)");
+    console.log("  stats        : afficher les statistiques par domaine");
     console.log("  chronologie  : afficher la chronologie des remarques");
+    console.log("  --help       : afficher l'aide (aussi : node cli.js <commande> --help)");
     console.log("=================================\n");
-    
-    
 }
 
-// Fonction pour afficher les erreurs et les avertissements
-function afficherMessages(titre, messages) {
-    if (messages.length > 0) {
-        console.log("\n" + titre);
-
-        for (let i = 0; i < messages.length; i++) {
-            console.log("- " + messages[i].message);
-        }
-    }
+// Erreur d'utilisation : message sur stderr, rappel de l'aide, code de sortie non nul
+function erreurUtilisation(message, commande) {
+    signalerErreur(message);
+    signalerErreur("Utilisez node cli.js " + (commande ? commande + " " : "") + "--help pour afficher l'aide.");
 }
 
-// Fonction qui demande à l'utilisateur de choisir un domaine
 async function choisirDomaine() {
     console.log("\nChoisissez un domaine :");
 
@@ -110,7 +286,6 @@ async function choisirDomaine() {
     return domainesValides[choix - 1];
 }
 
-// Fonction qui complète les domaines manquants
 async function completerDomaines(prospects) {
     for (let i = 0; i < prospects.length; i++) {
         if (!domainesValides.includes(prospects[i].domaine)) {
@@ -122,7 +297,7 @@ async function completerDomaines(prospects) {
     }
 }
 
-// Fonction qui gère les doublons et les conflits
+// Fonction qui gÃ¨re les doublons et les conflits
 async function gererDoublons(prospects) {
     const resultat = analyserDoublons(prospects);
 
@@ -134,21 +309,21 @@ async function gererDoublons(prospects) {
     for (let i = 0; i < resultat.doublons.length; i++) {
         const groupe = resultat.doublons[i];
 
-        console.log("\nGroupe de doublons numéro " + (i + 1));
+        console.log("\nGroupe de doublons numÃ©ro " + (i + 1));
 
         for (let j = 0; j < groupe.length; j++) {
             console.log("\nFiche " + (j + 1));
             console.log("Nom : " + groupe[j].nom);
-            console.log("Prénom : " + groupe[j].prenom);
+            console.log("PrÃ©nom : " + groupe[j].prenom);
             console.log("Entreprise : " + groupe[j].entreprise);
             console.log("Email : " + groupe[j].email);
         }
 
-        // Recherche des champs qui présentent des différences
+        // Recherche des champs qui prÃ©sentent des diffÃ©rences
         const conflits = detecterConflits(groupe);
         const arbitrages = {};
 
-        // Demande à l'utilisateur de choisir les valeurs à conserver
+        // Demande Ã  l'utilisateur de choisir les valeurs Ã  conserver
         for (const champ in conflits) {
             console.log("\nConflit sur le champ : " + champ);
 
@@ -175,7 +350,7 @@ async function gererDoublons(prospects) {
         listeArbitrages.push(arbitrages);
     }
 
-    // Fusion des fiches après les arbitrages
+    // Fusion des fiches aprÃ¨s les arbitrages
     return fusionnerDoublons(
         resultat.uniques,
         resultat.doublons,
@@ -183,234 +358,221 @@ async function gererDoublons(prospects) {
     );
 }
 
-// Fonction pour importer un fichier vCard
-async function importerVCard(fichierEntree, fichierSortie) {
-    if (!fs.existsSync(fichierEntree)) {
-        console.log("Le fichier vCard est introuvable.");
-        return;
-    }
+// GÃ©nÃ¨re le BaseProspect final (domaines conservÃ©s), puis l'Ã©crit dans un nouveau fichier
+function produireBaseProspect(prospects, domaines, fichierSortie) {
+    const exporteur = new BaseProspectExporter({ fileName: fichierSortie });
+    const resultatExport = exporteur.generate(prospects, domaines);
 
-    // Lecture du fichier
-    const contenu = fs.readFileSync(fichierEntree, 'utf8');
-
-    // Analyse du fichier vCard
-    const parseur = new VCardParser(fichierEntree);
-    const resultat = parseur.parse(contenu);
-
-    afficherMessages("Avertissements", resultat.warnings);
-    afficherMessages("Erreurs", resultat.errors);
-
-    if (resultat.errors.length > 0) {
-        console.log("\nL'importation est interrompue à cause des erreurs.");
-        return;
-    }
-
-    if (resultat.prospects.length === 0) {
-        console.log("Aucun prospect trouvé dans le fichier.");
-        return;
-    }
-
-    // Compléter les domaines manquants
-    await completerDomaines(resultat.prospects);
-
-    // Gérer les doublons
-    const prospectsFusionnes = await gererDoublons(resultat.prospects);
-
-    // Récupérer les domaines présents dans les prospects
-    const domaines = [];
-
-    for (let i = 0; i < prospectsFusionnes.length; i++) {
-        const domaine = prospectsFusionnes[i].domaine;
-
-        if (!domaines.includes(domaine)) {
-            domaines.push(domaine);
-        }
-    }
-
-    // Générer le fichier BaseProspect
-    const exporteur = new BaseProspectExporter({
-        fileName: fichierSortie
-    });
-
-    const resultatExport = exporteur.generate(prospectsFusionnes, domaines);
-
-    afficherMessages("Erreurs d'export", resultatExport.errors);
+    afficherMessages("Erreurs d'export", resultatExport.errors, true);
 
     if (resultatExport.content === null) {
-        console.log("Le fichier n'a pas pu être créé.");
-        return;
+        bilanErreurs(resultatExport.errors.length);
+        return false;
     }
 
-    // Écriture du fichier de sortie
-    fs.writeFileSync(fichierSortie, resultatExport.content, 'utf8');
-
-    console.log("\nImportation terminée avec succès !");
-    console.log("Nombre de prospects importés : " + resultat.prospects.length);
-    console.log("Nombre de prospects après fusion : " + prospectsFusionnes.length);
-    console.log("Fichier créé : " + fichierSortie);
+    return ecrireFichierSecurise(fichierSortie, resultatExport.content);
 }
 
+// EF01 : importer un ou plusieurs fichiers vCard, Ã©ventuellement dans un BaseProspect existant
+async function importerVCard(fichiersVCard, fichierSortie, fichierBase) {
+    const fichiersEntree = fichierBase ? [fichierBase].concat(fichiersVCard) : fichiersVCard.slice();
 
-// Fonction pour exporter les prospects BaseProspect vers un fichier vCard
-async function exporterVCard(fichierEntree, fichierSortie) {
-
-    // Vérifier que le fichier source existe
-    if (!fs.existsSync(fichierEntree)) {
-        console.log("Le fichier BaseProspect est introuvable.");
-        return;
-    }
-
-    // Éviter d'écraser un fichier déjà existant
-    if (fs.existsSync(fichierSortie)) {
-        console.log("Le fichier de sortie existe déjà. Choisissez un autre nom.");
-        return;
-    }
-
-    // Lire le fichier BaseProspect
-    const contenu = fs.readFileSync(fichierEntree, 'utf8');
-
-    // Vérifier la conformité du fichier
-    const parseur = new BaseProspectParser(fichierEntree);
-    const resultat = parseur.parse(contenu);
-
-    afficherMessages("Avertissements", resultat.warnings);
-    afficherMessages("Erreurs", resultat.errors);
-
-    if (resultat.errors.length > 0) {
-        console.log("\nL'exportation est interrompue : le fichier contient des erreurs.");
-        return;
-    }
-
-    if (resultat.prospects.length === 0) {
-        console.log("Aucun prospect disponible pour l'exportation.");
-        return;
-    }
-
-    // Récupérer les domaines présents dans le fichier
-    const domainesDisponibles = resultat.domains;
-
-    if (domainesDisponibles.length === 0) {
-        console.log("Aucun domaine disponible pour l'exportation.");
-        return;
-    }
-
-    // Demander à l'utilisateur de choisir un domaine
-    console.log("\nDomaines disponibles dans le fichier :");
-
-    for (let i = 0; i < domainesDisponibles.length; i++) {
-        console.log((i + 1) + ". " + domainesDisponibles[i]);
-    }
-
-    let choix = 0;
-
-    while (!Number.isInteger(choix) ||
-           choix < 1 ||
-           choix > domainesDisponibles.length) {
-
-        const reponse = await poserQuestion("Choisissez le domaine à exporter : ");
-        choix = Number(reponse);
-
-        if (!Number.isInteger(choix) ||
-            choix < 1 ||
-            choix > domainesDisponibles.length) {
-            console.log("Choix incorrect. Veuillez recommencer.");
+    for (const fichier of fichiersEntree) {
+        if (!fs.existsSync(fichier)) {
+            signalerErreur("Fichier introuvable : " + fichier);
+            return;
         }
     }
 
-    const domaineChoisi = domainesDisponibles[choix - 1];
+    if (!sortieAutorisee(fichierSortie, fichiersEntree)) {
+        return;
+    }
 
-    // Préparer l'exportation des prospects du domaine choisi
+    // Tous les fichiers sont analysÃ©s avant tout traitement : on liste toutes les erreurs (ENF06)
+    let nbErreurs = 0;
+    let base = null;
+    const prospectsVCard = [];
+
+    if (fichierBase) {
+        const analyse = analyserFichier(fichierBase, BaseProspectParser);
+
+        if (analyse === null) {
+            return;
+        }
+        nbErreurs += analyse.nbErreurs;
+        base = analyse.resultat;
+    }
+
+    for (const fichier of fichiersVCard) {
+        const analyse = analyserFichier(fichier, VCardParser);
+
+        if (analyse === null) {
+            return;
+        }
+        nbErreurs += analyse.nbErreurs;
+        prospectsVCard.push(...analyse.resultat.prospects);
+    }
+
+    if (nbErreurs > 0) {
+        bilanErreurs(nbErreurs);
+        return;
+    }
+
+    if (prospectsVCard.length === 0) {
+        console.log("Aucun prospect trouvÃ© dans les fichiers vCard.");
+        return;
+    }
+
+    // ComplÃ©ter les domaines manquants (la mise en conformitÃ© des remarques est faite par fusionnerDoublons)
+    await completerDomaines(prospectsVCard);
+
+    // Base existante + nouveaux contacts : les doublons sont recherchÃ©s sur l'ensemble
+    const tousLesProspects = (base ? base.prospects : []).concat(prospectsVCard);
+    const prospectsFusionnes = await gererDoublons(tousLesProspects);
+
+    if (!produireBaseProspect(prospectsFusionnes, base ? base.domains : [], fichierSortie)) {
+        return;
+    }
+
+    console.log("\nImportation terminÃ©e avec succÃ¨s !");
+    console.log("Nombre de prospects dans la base d'origine : " + (base ? base.prospects.length : 0));
+    console.log("Nombre de contacts vCard lus : " + prospectsVCard.length);
+    console.log("Nombre de prospects aprÃ¨s fusion : " + prospectsFusionnes.length);
+    console.log("Fichier crÃ©Ã© : " + fichierSortie);
+}
+
+// EF03 : dÃ©doublonner un fichier BaseProspect seul
+async function dedoublonner(fichierEntree, fichierSortie) {
+    if (!fs.existsSync(fichierEntree)) {
+        signalerErreur("Fichier introuvable : " + fichierEntree);
+        return;
+    }
+
+    if (!sortieAutorisee(fichierSortie, [fichierEntree])) {
+        return;
+    }
+
+    const analyse = analyserFichier(fichierEntree, BaseProspectParser);
+
+    if (analyse === null) {
+        return;
+    }
+    if (analyse.nbErreurs > 0) {
+        bilanErreurs(analyse.nbErreurs);
+        return;
+    }
+
+    const base = analyse.resultat;
+    const prospectsFusionnes = await gererDoublons(base.prospects);
+
+    if (!produireBaseProspect(prospectsFusionnes, base.domains, fichierSortie)) {
+        return;
+    }
+
+    console.log("\nDÃ©doublonnage terminÃ© avec succÃ¨s !");
+    console.log("Prospects avant : " + base.prospects.length + " | aprÃ¨s : " + prospectsFusionnes.length);
+    console.log("Fichier crÃ©Ã© : " + fichierSortie);
+}
+
+// EF02 : exporter les prospects BaseProspect vers un fichier vCard (tous les domaines par dÃ©faut)
+function exporterVCard(fichierEntree, fichierSortie, domainesChoisis) {
+    if (!fs.existsSync(fichierEntree)) {
+        signalerErreur("Fichier introuvable : " + fichierEntree);
+        return;
+    }
+
+    if (!sortieAutorisee(fichierSortie, [fichierEntree])) {
+        return;
+    }
+
+    const analyse = analyserFichier(fichierEntree, BaseProspectParser);
+
+    if (analyse === null) {
+        return;
+    }
+    if (analyse.nbErreurs > 0) {
+        bilanErreurs(analyse.nbErreurs);
+        return;
+    }
+
     const exporteur = new VCardExporter();
-
     const resultatExport = exporteur.export(
-        resultat.prospects,
-        { domains: [domaineChoisi] }
+        analyse.resultat.prospects,
+        domainesChoisis ? { domains: domainesChoisis } : {}
     );
 
-    afficherMessages("Erreurs d'exportation", resultatExport.errors);
+    afficherMessages("Erreurs d'exportation", resultatExport.errors, true);
 
     if (resultatExport.content === null) {
-        console.log("Le fichier vCard n'a pas pu être généré.");
+        bilanErreurs(resultatExport.errors.length);
         return;
     }
 
-    // Écrire le fichier vCard sans modifier le fichier source
-    fs.writeFileSync(fichierSortie, resultatExport.content, 'utf8');
+    if (!ecrireFichierSecurise(fichierSortie, resultatExport.content)) {
+        return;
+    }
 
-    const nombreExportes = resultat.prospects.filter(function(prospect) {
-        return prospect.domaine === domaineChoisi;
-    }).length;
+    const nombreExportes = (resultatExport.content.match(/BEGIN:VCARD/g) || []).length;
 
-    console.log("\nExportation terminée avec succès !");
-    console.log("Domaine exporté : " + domaineChoisi);
-    console.log("Nombre de contacts exportés : " + nombreExportes);
-    console.log("Fichier créé : " + fichierSortie);
+    console.log("\nExportation terminÃ©e avec succÃ¨s !");
+    console.log("Domaines exportÃ©s : " + (domainesChoisis ? domainesChoisis.join(", ") : "tous"));
+    console.log("Nombre de contacts exportÃ©s : " + nombreExportes);
+    console.log("Fichier crÃ©Ã© : " + fichierSortie);
 }
 
-// Fonction pour afficher les statistiques par domaine
-function afficherStatistiques(fichier) {
+// EF04 : statistiques par domaine (tous les domaines ou une sÃ©lection)
+function afficherStatistiques(fichier, domainesChoisis, fichierHTML) {
     if (!fs.existsSync(fichier)) {
-        console.log("Le fichier BaseProspect est introuvable.");
+        signalerErreur("Fichier introuvable : " + fichier);
         return;
     }
 
-    // Lecture du fichier BaseProspect
-    const contenu = fs.readFileSync(fichier, 'utf8');
-
-    // Analyse du fichier
-    const parseur = new BaseProspectParser(fichier);
-    const resultat = parseur.parse(contenu);
-
-    afficherMessages("Avertissements", resultat.warnings);
-    afficherMessages("Erreurs", resultat.errors);
-
-    if (resultat.errors.length > 0) {
-        console.log("Impossible d'afficher les statistiques.");
+    if (!sortieAutorisee(fichierHTML, [fichier])) {
         return;
     }
 
-    
-console.log("\n===== STATISTIQUES PAR DOMAINE =====");
+    const analyse = analyserFichier(fichier, BaseProspectParser);
 
-// Calculer les statistiques pour les 13 domaines
-const donneesGraphique = calculerStatistiques(
-    resultat.prospects,
-    domainesValides
-);
+    if (analyse === null) {
+        return;
+    }
+    if (analyse.nbErreurs > 0) {
+        bilanErreurs(analyse.nbErreurs);
+        return;
+    }
 
-// Afficher les résultats dans le terminal
-let total = 0;
+    console.log("\n===== STATISTIQUES PAR DOMAINE =====");
 
-for (let i = 0; i < donneesGraphique.length; i++) {
-    const statistique = donneesGraphique[i];
+    // Calculer les statistiques pour les domaines demandÃ©s (tous par dÃ©faut)
+    const donneesGraphique = calculerStatistiques(
+        analyse.resultat.prospects,
+        domainesChoisis || domainesValides
+    );
 
-    console.log(statistique.domaine + " : " + statistique.nombre);
+    // Afficher les rÃ©sultats dans le terminal
+    let total = 0;
 
-    total += statistique.nombre;
-}
+    for (let i = 0; i < donneesGraphique.length; i++) {
+        const statistique = donneesGraphique[i];
 
-console.log("------------------------------------");
-console.log("Total des prospects : " + total);
+        console.log(statistique.domaine + " : " + statistique.nombre);
 
-// Générer le graphique à partir des statistiques calculées
-genererGraphique(donneesGraphique);
-
+        total += statistique.nombre;
+    }
 
     console.log("------------------------------------");
     console.log("Total des prospects : " + total);
 
-    // Générer le graphique
-    genererGraphique(donneesGraphique);
+    // GÃ©nÃ©rer le graphique Ã  partir des statistiques calculÃ©es
+    genererGraphique(donneesGraphique, fichierHTML);
 }
 
+function genererGraphique(donnees, fichierHTML) {
 
-
-function genererGraphique(donnees) {
-
-    // Conversion des données en format JSON
+    // Conversion des donnÃ©es en format JSON
     const donneesJSON = JSON.stringify(donnees);
 
-    // Création du contenu de la page HTML
+    // CrÃ©ation du contenu de la page HTML
     const contenuHTML = `
     <!DOCTYPE html>
     <html lang="fr">
@@ -442,7 +604,7 @@ function genererGraphique(donnees) {
 
     <body>
 
-        <h1>Répartition des prospects par domaine</h1>
+        <h1>RÃ©partition des prospects par domaine</h1>
 
         <div id="graphique"></div>
 
@@ -471,7 +633,7 @@ function genererGraphique(donnees) {
                         type: "nominal",
                         sort: null,
                         axis: {
-                            title: "Domaines d'activité",
+                            title: "Domaines d'activitÃ©",
                             labelAngle: -35,
                             labelFontSize: 12,
                             labelLimit: 250,
@@ -514,119 +676,153 @@ function genererGraphique(donnees) {
     `;
 
     // Enregistrement du fichier HTML
-    fs.writeFileSync("statistiques.html", contenuHTML, "utf8");
+    if (!ecrireFichierSecurise(fichierHTML, contenuHTML)) {
+        return false;
+    }
 
-    console.log("Graphique créé : statistiques.html");
+    console.log("Graphique crÃ©Ã© : " + fichierHTML);
+    return true;
 }
 
-// Fonction pour afficher la chronologie des remarques des prospects
-function afficherChronologie(fichier, ordre = "asc") {
-
-    // Vérifier que le fichier existe
+// EF05 : chronologie des remarques datÃ©es (tous les prospects, ou une sÃ©lection par domaine / par prospect)
+function afficherChronologie(fichier, ordre, domainesChoisis, texteProspect) {
     if (!fs.existsSync(fichier)) {
-        console.log("Le fichier BaseProspect est introuvable.");
+        signalerErreur("Fichier introuvable : " + fichier);
         return;
     }
 
-    // Lire et analyser le fichier BaseProspect
-    const contenu = fs.readFileSync(fichier, 'utf8');
-    const parseur = new BaseProspectParser(fichier);
-    const resultat = parseur.parse(contenu);
+    const analyse = analyserFichier(fichier, BaseProspectParser);
 
-    afficherMessages("Avertissements", resultat.warnings);
-    afficherMessages("Erreurs", resultat.errors);
-
-    if (resultat.errors.length > 0) {
-        console.log("Impossible d'afficher la chronologie : le fichier contient des erreurs.");
+    if (analyse === null) {
+        return;
+    }
+    if (analyse.nbErreurs > 0) {
+        bilanErreurs(analyse.nbErreurs);
         return;
     }
 
-    // Extraire les remarques datées et les trier
-    const chronologie = extraireChronologieNotes(resultat.prospects, ordre);
+    // SÃ©lection des prospects
+    let prospects = analyse.resultat.prospects;
+
+    if (domainesChoisis) {
+        prospects = prospects.filter(function(p) { return domainesChoisis.includes(p.domaine); });
+    }
+
+    if (texteProspect) {
+        const recherche = texteProspect.toLowerCase();
+
+        prospects = prospects.filter(function(p) {
+            return (p.nom + " " + p.prenom + " " + p.entreprise).toLowerCase().includes(recherche);
+        });
+    }
+
+    if (prospects.length === 0) {
+        signalerErreur("Aucun prospect ne correspond aux critÃ¨res de sÃ©lection.");
+        return;
+    }
+
+    // Extraire les remarques datÃ©es et les trier
+    const chronologie = extraireChronologieNotes(prospects, ordre);
 
     console.log("\n========== CHRONOLOGIE DES PROSPECTS ==========");
 
     if (chronologie.length === 0) {
-        console.log("Aucune remarque datée n'a été trouvée.");
+        console.log("Aucune remarque datÃ©e n'a Ã©tÃ© trouvÃ©e.");
         console.log("===============================================");
         return;
     }
 
     if (ordre === "asc") {
-        console.log("\nOrdre : du plus ancien au plus récent\n");
+        console.log("\nOrdre : du plus ancien au plus rÃ©cent\n");
     } else {
-        console.log("\nOrdre : du plus récent au plus ancien\n");
+        console.log("\nOrdre : du plus rÃ©cent au plus ancien\n");
     }
 
-    // Afficher chaque événement
+    // Afficher chaque Ã©vÃ©nement
     for (const evenement of chronologie) {
-        console.log(evenement.dateFormatee + " | " + evenement.prospect.domaine);
+        const p = evenement.prospect;
+
+        console.log(evenement.dateFormatee + " | " + p.prenom + " " + p.nom + " (" + p.entreprise + ") | " + p.domaine);
         console.log("    " + evenement.texte);
         console.log("");
     }
 
     console.log("===============================================");
-    console.log("Nombre d'événements : " + chronologie.length);
+    console.log("Nombre d'Ã©vÃ©nements : " + chronologie.length);
 }
+
 // Fonction principale du programme
 async function main() {
-    const argumentsCommande = process.argv;
-    const commande = argumentsCommande[2];
+    const commande = process.argv[2];
+    const reste = process.argv.slice(3);
 
     if (commande === '--help' || commande === '-h' || commande === undefined) {
         afficherAide();
+        rl.close();
+        return;
     }
 
-    else if (commande === 'import-vcard') {
-        const fichierEntree = argumentsCommande[3];
-        const fichierSortie = argumentsCommande[4];
+    const OPTIONS = {
+        'import-vcard': ['base'],
+        'export-vcard': ['domaines'],
+        'doublons': [],
+        'stats': ['domaines', 'sortie'],
+        'chronologie': ['domaines', 'prospect']
+    };
 
-        if (fichierEntree === undefined || fichierSortie === undefined) {
-            console.log("Utilisation : node cli.js import-vcard contacts.vcf sortie.txt");
-        } else {
-            await importerVCard(fichierEntree, fichierSortie);
+    if (!OPTIONS[commande]) {
+        erreurUtilisation("Commande inconnue : " + commande);
+        rl.close();
+        return;
+    }
+
+    const analyse = analyserArguments(reste, OPTIONS[commande]);
+
+    if (analyse.erreur) {
+        erreurUtilisation(analyse.erreur, commande);
+    } else if (analyse.aide) {
+        AIDES[commande].forEach(function(ligne) { console.log(ligne); });
+    } else {
+        const args = analyse.positionnels;
+        const listeDomaines = lireListeDomaines(analyse.options.domaines);
+
+        if (listeDomaines.erreur) {
+            erreurUtilisation(listeDomaines.erreur, commande);
+        } else if (commande === 'import-vcard') {
+            if (args.length < 2) {
+                erreurUtilisation("Arguments manquants : il faut au moins un fichier vCard et un fichier de sortie.", commande);
+            } else {
+                await importerVCard(args.slice(0, -1), args[args.length - 1], analyse.options.base);
+            }
+        } else if (commande === 'export-vcard') {
+            if (args.length !== 2) {
+                erreurUtilisation("Arguments incorrects : il faut un fichier BaseProspect et un fichier de sortie.", commande);
+            } else {
+                exporterVCard(args[0], args[1], listeDomaines.domaines);
+            }
+        } else if (commande === 'doublons') {
+            if (args.length !== 2) {
+                erreurUtilisation("Arguments incorrects : il faut un fichier BaseProspect et un fichier de sortie.", commande);
+            } else {
+                await dedoublonner(args[0], args[1]);
+            }
+        } else if (commande === 'stats') {
+            if (args.length !== 1) {
+                erreurUtilisation("Arguments incorrects : il faut un fichier BaseProspect.", commande);
+            } else {
+                afficherStatistiques(args[0], listeDomaines.domaines, analyse.options.sortie || "statistiques.html");
+            }
+        } else if (commande === 'chronologie') {
+            const ordre = args[1] || "asc";
+
+            if (args.length < 1 || args.length > 2) {
+                erreurUtilisation("Arguments incorrects : il faut un fichier BaseProspect et, en option, asc ou desc.", commande);
+            } else if (ordre !== "asc" && ordre !== "desc") {
+                erreurUtilisation("Ordre incorrect : utilisez 'asc' ou 'desc'.", commande);
+            } else {
+                afficherChronologie(args[0], ordre, listeDomaines.domaines, analyse.options.prospect);
+            }
         }
-    }
-
-    else if (commande === 'stats') {
-        const fichier = argumentsCommande[3];
-
-        if (fichier === undefined) {
-            console.log("Utilisation : node cli.js stats fichier.txt");
-        } else {
-            afficherStatistiques(fichier);
-        }
-    }
-
-    else if (commande === 'export-vcard') {
-        const fichierEntree = argumentsCommande[3];
-        const fichierSortie = argumentsCommande[4];
-
-        if (fichierEntree === undefined || fichierSortie === undefined) {
-            console.log("Utilisation : node cli.js export-vcard fichier.txt contacts.vcf");
-        } else {
-            await exporterVCard(fichierEntree, fichierSortie);
-        }
-    }
-
-    else if (commande === 'chronologie') {
-    const fichier = argumentsCommande[3];
-    const ordre = argumentsCommande[4] || "asc";
-
-    if (fichier === undefined) {
-        console.log("Utilisation : node cli.js chronologie fichier.txt [asc|desc]");
-    }
-    else if (ordre !== "asc" && ordre !== "desc") {
-        console.log("Ordre incorrect. Utilisez 'asc' ou 'desc'.");
-    }
-    else {
-        afficherChronologie(fichier, ordre);
-    }
-}
-
-     else {
-        console.log("Commande inconnue : " + commande);
-        console.log("Utilisez node cli.js --help pour afficher l'aide.");
     }
 
     rl.close();
