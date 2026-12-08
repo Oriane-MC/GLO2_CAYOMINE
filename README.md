@@ -54,22 +54,42 @@ node cli.js --help
 ### Use
 Commandes principales disponibles :
 
-- **Afficher l'aide :** 
+- **Afficher l'aide (`--help`) :** 
 ```bash
 node cli.js --help
+node cli.js <commande> --help
 ```
+Affiche la liste des commandes ou la notice détaillée d'une commande spécifique.
 
 - **Importer un fichier vCard vers BaseProspect (`import-vcard`) :** 
 ```bash
-node cli.js import-vcard contacts.vcf sortie.txt
+node cli.js import-vcard [--base base.txt] contacts.vcf [autres.vcf ...] sortie.txt
 ```
-Analyse le fichier `.vcf`, normalise les numéros de téléphone français (`0XXXXXXXXX`), demande interactivement le domaine d'activité s'il est absent, détecte et fusionne les doublons après arbitrage des conflits, puis génère un fichier BaseProspect conforme à la grammaire ABNF.
+Lit un ou plusieurs fichiers `.vcf` (et optionnellement un fichier BaseProspect existant via `--base`), normalise les numéros de téléphone français (`0XXXXXXXXX`), demande interactivement les domaines manquants, détecte/fusionne les doublons après arbitrage des conflits et écrit le résultat dans un nouveau fichier BaseProspect conforme à l'ABNF.
 
-- **Afficher les statistiques et générer le graphique par secteur (`stats`) :** 
+- **Exporter vers vCard (`export-vcard`) :**
 ```bash
-node cli.js stats fichier.txt
+node cli.js export-vcard fichier.txt contacts.vcf [--domaines "Domaine A,Domaine B"]
 ```
-Affiche dans le terminal le décompte des prospects pour chacun des 13 domaines autorisés et génère le fichier `statistiques.html` (graphique en barres Vega-Lite).
+Exporte les prospects d'un fichier BaseProspect vers un fichier `.vcf` (tous les domaines par défaut, ou filtrés sur une liste de domaines séparés par des virgules).
+
+- **Dédoublonner un fichier BaseProspect (`doublons`) :**
+```bash
+node cli.js doublons fichier.txt sortie.txt
+```
+Analyse un fichier BaseProspect, repère les doublons, demande l'arbitrage interactif des champs en conflit, fusionne les fiches et produit un nouveau fichier BaseProspect sans doublons.
+
+- **Statistiques et graphique par secteur (`stats`) :** 
+```bash
+node cli.js stats fichier.txt [--domaines "Domaine A,Domaine B"] [--sortie graphique.html]
+```
+Affiche dans le terminal le nombre de prospects par domaine (tous les domaines par défaut ou une sélection) ainsi que le total, et génère un graphique en barres interactif Vega-Lite (`statistiques.html` par défaut).
+
+- **Chronologie des remarques (`chronologie`) :**
+```bash
+node cli.js chronologie fichier.txt [asc|desc] [--domaines "Domaine A,Domaine B"] [--prospect texte]
+```
+Extrait les remarques datées des prospects (filtrables par domaine et/ou par nom, prénom ou entreprise) et les affiche triées du plus ancien au plus récent (`asc`, par défaut) ou du plus récent au plus ancien (`desc`).
 
 ### Use
 - `cli.js` : point d'entrée de l'application en ligne de commande
