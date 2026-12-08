@@ -113,7 +113,7 @@ VCardParser.prototype.parse = function(rawText) {
 			this.addError(lineNumber, 'Propriété EMAIL absente ou vide.');
 		}
 
-		const remarque = (card.getFirstPropertyValue('note') || '').replace(/\\;/g, ';').trim();
+		const remarque = (card.getFirstPropertyValue('note') || '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
 
         // CATEGORIES peut contenir plusieurs valeurs : on garde la première qui est un domaine valide
 		const cats = card.getAllProperties('categories').flatMap(p => p.getValues().map(c => String(c).trim()));

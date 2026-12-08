@@ -23,39 +23,39 @@ const {
     extraireChronologieNotes
 } = require('./prospectManager');
 
-// Liste des domaines autorisÃ©s
+// Liste des domaines autorisés
 const domainesValides = [
     'Nettoyage de locaux',
-    'Portiques de sÃ©curitÃ©',
-    'SÃ©curitÃ© Ã©lectronique',
+    'Portiques de sécurité',
+    'Sécurité électronique',
     'Transport (fret et express)',
-    'Travaux et amÃ©nagement',
-    'VÃ©hicules Utilitaires LÃ©gers',
+    'Travaux et aménagement',
+    'Véhicules Utilitaires Légers',
     'Transport',
-    'ComptabilitÃ© et gestion',
+    'Comptabilité et gestion',
     'Cession et transmission entreprise',
-    'Permanence TÃ©lÃ©phonique',
+    'Permanence Téléphonique',
     'Recouvrement amiable et judiciaire',
-    'Boissons et fontaine Ã  eau',
+    'Boissons et fontaine à  eau',
     'Imprimante Multifonction & Photocopieur'
 ];
 
-// CrÃ©ation de l'interface pour poser des questions
+// Création de l'interface pour poser des questions
 const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout
 });
 
-// Si l'entrÃ©e est fermÃ©e pendant une question (mode non interactif), on arrÃªte proprement
+// Si l'entrée est fermée pendant une question (mode non interactif), on arràªte proprement
 let questionEnCours = false;
 rl.on('close', function() {
     if (questionEnCours) {
-        console.error("\nEntrÃ©e interrompue : opÃ©ration annulÃ©e, aucun fichier produit.");
+        console.error("\nEntrée interrompue : opération annulée, aucun fichier produit.");
         process.exit(1);
     }
 });
 
-// Fonction pour poser une question Ã  l'utilisateur
+// Fonction pour poser une question à  l'utilisateur
 function poserQuestion(question) {
     return new Promise(function(resolve) {
         questionEnCours = true;
@@ -70,13 +70,13 @@ function poserQuestion(question) {
 // Outils communs : erreurs (ENF02/ENF06), fichiers de sortie (ENF03/ENF04), arguments
 // ---------------------------------------------------------------------------
 
-// Affiche une erreur sur stderr et mÃ©morise un code de sortie non nul
+// Affiche une erreur sur stderr et mémorise un code de sortie non nul
 function signalerErreur(message) {
     console.error(message);
     process.exitCode = 1;
 }
 
-// Bilan demandÃ© par l'ENF06
+// Bilan demandé par l'ENF06
 function bilanErreurs(nombre) {
     signalerErreur("\nAucun fichier produit (" + nombre + (nombre > 1 ? " erreurs)." : " erreur)."));
 }
@@ -94,26 +94,26 @@ function afficherMessages(titre, messages, enErreur) {
     }
 }
 
-// VÃ©rifie qu'on peut crÃ©er fichierSortie : il ne doit Ãªtre ni un fichier d'entrÃ©e ni un fichier existant
+// Vérifie qu'on peut créer fichierSortie : il ne doit àªtre ni un fichier d'entrée ni un fichier existant
 function sortieAutorisee(fichierSortie, fichiersEntree) {
     const sortie = path.resolve(fichierSortie);
 
     for (const entree of fichiersEntree) {
         if (path.resolve(entree) === sortie) {
-            signalerErreur("Le fichier de sortie \"" + fichierSortie + "\" est aussi un fichier d'entrÃ©e : opÃ©ration annulÃ©e.");
+            signalerErreur("Le fichier de sortie \"" + fichierSortie + "\" est aussi un fichier d'entrée : opération annulée.");
             return false;
         }
     }
 
     if (fs.existsSync(sortie)) {
-        signalerErreur("Le fichier de sortie \"" + fichierSortie + "\" existe dÃ©jÃ  : choisissez un autre nom (aucun Ã©crasement).");
+        signalerErreur("Le fichier de sortie \"" + fichierSortie + "\" existe déjà  : choisissez un autre nom (aucun écrasement).");
         return false;
     }
 
     return true;
 }
 
-// Ã‰crit d'abord dans un fichier temporaire puis le renomme (pas de fichier partiel en cas d'interruption)
+// à‰crit d'abord dans un fichier temporaire puis le renomme (pas de fichier partiel en cas d'interruption)
 function ecrireFichierSecurise(fichierSortie, contenu) {
     const temporaire = fichierSortie + ".tmp-" + process.pid;
 
@@ -125,9 +125,9 @@ function ecrireFichierSecurise(fichierSortie, contenu) {
         try {
             fs.unlinkSync(temporaire);
         } catch (e) {
-            // rien Ã  nettoyer
+            // rien à  nettoyer
         }
-        signalerErreur("Impossible d'Ã©crire le fichier " + fichierSortie + " : " + erreur.message);
+        signalerErreur("Impossible d'écrire le fichier " + fichierSortie + " : " + erreur.message);
         return false;
     }
 }
@@ -214,25 +214,25 @@ function lireListeDomaines(valeur) {
 const AIDES = {
     'import-vcard': [
         "Utilisation : node cli.js import-vcard [--base base.txt] contacts.vcf [autres.vcf ...] sortie.txt",
-        "  Ajoute les contacts vCard Ã  un fichier BaseProspect (--base) et produit un NOUVEAU fichier sortie.txt.",
-        "  Les domaines manquants et les doublons sont demandÃ©s Ã  l'utilisateur. Aucun fichier existant n'est Ã©crasÃ©."
+        "  Ajoute les contacts vCard à  un fichier BaseProspect (--base) et produit un NOUVEAU fichier sortie.txt.",
+        "  Les domaines manquants et les doublons sont demandés à  l'utilisateur. Aucun fichier existant n'est écrasé."
     ],
     'export-vcard': [
         "Utilisation : node cli.js export-vcard fichier.txt contacts.vcf [--domaines \"Domaine A,Domaine B\"]",
-        "  Produit un fichier vCard Ã  partir d'un BaseProspect (tous les domaines par dÃ©faut)."
+        "  Produit un fichier vCard à  partir d'un BaseProspect (tous les domaines par défaut)."
     ],
     'doublons': [
         "Utilisation : node cli.js doublons fichier.txt sortie.txt",
-        "  RepÃ¨re les doublons d'un fichier BaseProspect, demande les choix et produit un NOUVEAU fichier sans doublons."
+        "  Repà¨re les doublons d'un fichier BaseProspect, demande les choix et produit un NOUVEAU fichier sans doublons."
     ],
     'stats': [
         "Utilisation : node cli.js stats fichier.txt [--domaines \"Domaine A,Domaine B\"] [--sortie graphique.html]",
-        "  Affiche le nombre de prospects par domaine et crÃ©e un graphique (statistiques.html par dÃ©faut)."
+        "  Affiche le nombre de prospects par domaine et crée un graphique (statistiques.html par défaut)."
     ],
     'chronologie': [
         "Utilisation : node cli.js chronologie fichier.txt [asc|desc] [--domaines \"Domaine A,Domaine B\"] [--prospect texte]",
-        "  Affiche les remarques datÃ©es du plus ancien au plus rÃ©cent (asc, par dÃ©faut) ou l'inverse (desc).",
-        "  --prospect filtre sur le nom, le prÃ©nom ou l'entreprise."
+        "  Affiche les remarques datées du plus ancien au plus récent (asc, par défaut) ou l'inverse (desc).",
+        "  --prospect filtre sur le nom, le prénom ou l'entreprise."
     ]
 };
 
@@ -250,9 +250,9 @@ function afficherAide() {
     console.log("  node cli.js chronologie fichier.txt [asc|desc] [--domaines \"A,B\"] [--prospect texte]");
 
     console.log("\nDescription :");
-    console.log("  import-vcard : ajouter des contacts vCard Ã  un BaseProspect (nouveau fichier)");
+    console.log("  import-vcard : ajouter des contacts vCard à  un BaseProspect (nouveau fichier)");
     console.log("  export-vcard : exporter les contacts vers un fichier vCard");
-    console.log("  doublons     : dÃ©doublonner un fichier BaseProspect (nouveau fichier)");
+    console.log("  doublons     : dédoublonner un fichier BaseProspect (nouveau fichier)");
     console.log("  stats        : afficher les statistiques par domaine");
     console.log("  chronologie  : afficher la chronologie des remarques");
     console.log("  --help       : afficher l'aide (aussi : node cli.js <commande> --help)");
@@ -297,7 +297,7 @@ async function completerDomaines(prospects) {
     }
 }
 
-// Fonction qui gÃ¨re les doublons et les conflits
+// Fonction qui gà¨re les doublons et les conflits
 async function gererDoublons(prospects) {
     const resultat = analyserDoublons(prospects);
 
@@ -309,21 +309,21 @@ async function gererDoublons(prospects) {
     for (let i = 0; i < resultat.doublons.length; i++) {
         const groupe = resultat.doublons[i];
 
-        console.log("\nGroupe de doublons numÃ©ro " + (i + 1));
+        console.log("\nGroupe de doublons numéro " + (i + 1));
 
         for (let j = 0; j < groupe.length; j++) {
             console.log("\nFiche " + (j + 1));
             console.log("Nom : " + groupe[j].nom);
-            console.log("PrÃ©nom : " + groupe[j].prenom);
+            console.log("Prénom : " + groupe[j].prenom);
             console.log("Entreprise : " + groupe[j].entreprise);
             console.log("Email : " + groupe[j].email);
         }
 
-        // Recherche des champs qui prÃ©sentent des diffÃ©rences
+        // Recherche des champs qui présentent des différences
         const conflits = detecterConflits(groupe);
         const arbitrages = {};
 
-        // Demande Ã  l'utilisateur de choisir les valeurs Ã  conserver
+        // Demande à  l'utilisateur de choisir les valeurs à  conserver
         for (const champ in conflits) {
             console.log("\nConflit sur le champ : " + champ);
 
@@ -350,7 +350,7 @@ async function gererDoublons(prospects) {
         listeArbitrages.push(arbitrages);
     }
 
-    // Fusion des fiches aprÃ¨s les arbitrages
+    // Fusion des fiches aprà¨s les arbitrages
     return fusionnerDoublons(
         resultat.uniques,
         resultat.doublons,
@@ -358,7 +358,7 @@ async function gererDoublons(prospects) {
     );
 }
 
-// GÃ©nÃ¨re le BaseProspect final (domaines conservÃ©s), puis l'Ã©crit dans un nouveau fichier
+// Génà¨re le BaseProspect final (domaines conservés), puis l'écrit dans un nouveau fichier
 function produireBaseProspect(prospects, domaines, fichierSortie) {
     const exporteur = new BaseProspectExporter({ fileName: fichierSortie });
     const resultatExport = exporteur.generate(prospects, domaines);
@@ -373,7 +373,7 @@ function produireBaseProspect(prospects, domaines, fichierSortie) {
     return ecrireFichierSecurise(fichierSortie, resultatExport.content);
 }
 
-// EF01 : importer un ou plusieurs fichiers vCard, Ã©ventuellement dans un BaseProspect existant
+// EF01 : importer un ou plusieurs fichiers vCard, éventuellement dans un BaseProspect existant
 async function importerVCard(fichiersVCard, fichierSortie, fichierBase) {
     const fichiersEntree = fichierBase ? [fichierBase].concat(fichiersVCard) : fichiersVCard.slice();
 
@@ -388,7 +388,7 @@ async function importerVCard(fichiersVCard, fichierSortie, fichierBase) {
         return;
     }
 
-    // Tous les fichiers sont analysÃ©s avant tout traitement : on liste toutes les erreurs (ENF06)
+    // Tous les fichiers sont analysés avant tout traitement : on liste toutes les erreurs (ENF06)
     let nbErreurs = 0;
     let base = null;
     const prospectsVCard = [];
@@ -419,14 +419,14 @@ async function importerVCard(fichiersVCard, fichierSortie, fichierBase) {
     }
 
     if (prospectsVCard.length === 0) {
-        console.log("Aucun prospect trouvÃ© dans les fichiers vCard.");
+        console.log("Aucun prospect trouvé dans les fichiers vCard.");
         return;
     }
 
-    // ComplÃ©ter les domaines manquants (la mise en conformitÃ© des remarques est faite par fusionnerDoublons)
+    // Compléter les domaines manquants (la mise en conformité des remarques est faite par fusionnerDoublons)
     await completerDomaines(prospectsVCard);
 
-    // Base existante + nouveaux contacts : les doublons sont recherchÃ©s sur l'ensemble
+    // Base existante + nouveaux contacts : les doublons sont recherchés sur l'ensemble
     const tousLesProspects = (base ? base.prospects : []).concat(prospectsVCard);
     const prospectsFusionnes = await gererDoublons(tousLesProspects);
 
@@ -434,14 +434,14 @@ async function importerVCard(fichiersVCard, fichierSortie, fichierBase) {
         return;
     }
 
-    console.log("\nImportation terminÃ©e avec succÃ¨s !");
+    console.log("\nImportation terminée avec succà¨s !");
     console.log("Nombre de prospects dans la base d'origine : " + (base ? base.prospects.length : 0));
     console.log("Nombre de contacts vCard lus : " + prospectsVCard.length);
-    console.log("Nombre de prospects aprÃ¨s fusion : " + prospectsFusionnes.length);
-    console.log("Fichier crÃ©Ã© : " + fichierSortie);
+    console.log("Nombre de prospects aprà¨s fusion : " + prospectsFusionnes.length);
+    console.log("Fichier créé : " + fichierSortie);
 }
 
-// EF03 : dÃ©doublonner un fichier BaseProspect seul
+// EF03 : dédoublonner un fichier BaseProspect seul
 async function dedoublonner(fichierEntree, fichierSortie) {
     if (!fs.existsSync(fichierEntree)) {
         signalerErreur("Fichier introuvable : " + fichierEntree);
@@ -469,12 +469,12 @@ async function dedoublonner(fichierEntree, fichierSortie) {
         return;
     }
 
-    console.log("\nDÃ©doublonnage terminÃ© avec succÃ¨s !");
-    console.log("Prospects avant : " + base.prospects.length + " | aprÃ¨s : " + prospectsFusionnes.length);
-    console.log("Fichier crÃ©Ã© : " + fichierSortie);
+    console.log("\nDédoublonnage terminé avec succà¨s !");
+    console.log("Prospects avant : " + base.prospects.length + " | aprà¨s : " + prospectsFusionnes.length);
+    console.log("Fichier créé : " + fichierSortie);
 }
 
-// EF02 : exporter les prospects BaseProspect vers un fichier vCard (tous les domaines par dÃ©faut)
+// EF02 : exporter les prospects BaseProspect vers un fichier vCard (tous les domaines par défaut)
 function exporterVCard(fichierEntree, fichierSortie, domainesChoisis) {
     if (!fs.existsSync(fichierEntree)) {
         signalerErreur("Fichier introuvable : " + fichierEntree);
@@ -514,13 +514,13 @@ function exporterVCard(fichierEntree, fichierSortie, domainesChoisis) {
 
     const nombreExportes = (resultatExport.content.match(/BEGIN:VCARD/g) || []).length;
 
-    console.log("\nExportation terminÃ©e avec succÃ¨s !");
-    console.log("Domaines exportÃ©s : " + (domainesChoisis ? domainesChoisis.join(", ") : "tous"));
-    console.log("Nombre de contacts exportÃ©s : " + nombreExportes);
-    console.log("Fichier crÃ©Ã© : " + fichierSortie);
+    console.log("\nExportation terminée avec succà¨s !");
+    console.log("Domaines exportés : " + (domainesChoisis ? domainesChoisis.join(", ") : "tous"));
+    console.log("Nombre de contacts exportés : " + nombreExportes);
+    console.log("Fichier créé : " + fichierSortie);
 }
 
-// EF04 : statistiques par domaine (tous les domaines ou une sÃ©lection)
+// EF04 : statistiques par domaine (tous les domaines ou une sélection)
 function afficherStatistiques(fichier, domainesChoisis, fichierHTML) {
     if (!fs.existsSync(fichier)) {
         signalerErreur("Fichier introuvable : " + fichier);
@@ -543,13 +543,13 @@ function afficherStatistiques(fichier, domainesChoisis, fichierHTML) {
 
     console.log("\n===== STATISTIQUES PAR DOMAINE =====");
 
-    // Calculer les statistiques pour les domaines demandÃ©s (tous par dÃ©faut)
+    // Calculer les statistiques pour les domaines demandés (tous par défaut)
     const donneesGraphique = calculerStatistiques(
         analyse.resultat.prospects,
         domainesChoisis || domainesValides
     );
 
-    // Afficher les rÃ©sultats dans le terminal
+    // Afficher les résultats dans le terminal
     let total = 0;
 
     for (let i = 0; i < donneesGraphique.length; i++) {
@@ -563,16 +563,16 @@ function afficherStatistiques(fichier, domainesChoisis, fichierHTML) {
     console.log("------------------------------------");
     console.log("Total des prospects : " + total);
 
-    // GÃ©nÃ©rer le graphique Ã  partir des statistiques calculÃ©es
+    // Générer le graphique à  partir des statistiques calculées
     genererGraphique(donneesGraphique, fichierHTML);
 }
 
 function genererGraphique(donnees, fichierHTML) {
 
-    // Conversion des donnÃ©es en format JSON
+    // Conversion des données en format JSON
     const donneesJSON = JSON.stringify(donnees);
 
-    // CrÃ©ation du contenu de la page HTML
+    // Création du contenu de la page HTML
     const contenuHTML = `
     <!DOCTYPE html>
     <html lang="fr">
@@ -604,7 +604,7 @@ function genererGraphique(donnees, fichierHTML) {
 
     <body>
 
-        <h1>RÃ©partition des prospects par domaine</h1>
+        <h1>Répartition des prospects par domaine</h1>
 
         <div id="graphique"></div>
 
@@ -633,7 +633,7 @@ function genererGraphique(donnees, fichierHTML) {
                         type: "nominal",
                         sort: null,
                         axis: {
-                            title: "Domaines d'activitÃ©",
+                            title: "Domaines d'activité",
                             labelAngle: -35,
                             labelFontSize: 12,
                             labelLimit: 250,
@@ -680,11 +680,11 @@ function genererGraphique(donnees, fichierHTML) {
         return false;
     }
 
-    console.log("Graphique crÃ©Ã© : " + fichierHTML);
+    console.log("Graphique créé : " + fichierHTML);
     return true;
 }
 
-// EF05 : chronologie des remarques datÃ©es (tous les prospects, ou une sÃ©lection par domaine / par prospect)
+// EF05 : chronologie des remarques datées (tous les prospects, ou une sélection par domaine / par prospect)
 function afficherChronologie(fichier, ordre, domainesChoisis, texteProspect) {
     if (!fs.existsSync(fichier)) {
         signalerErreur("Fichier introuvable : " + fichier);
@@ -701,7 +701,7 @@ function afficherChronologie(fichier, ordre, domainesChoisis, texteProspect) {
         return;
     }
 
-    // SÃ©lection des prospects
+    // Sélection des prospects
     let prospects = analyse.resultat.prospects;
 
     if (domainesChoisis) {
@@ -717,28 +717,28 @@ function afficherChronologie(fichier, ordre, domainesChoisis, texteProspect) {
     }
 
     if (prospects.length === 0) {
-        signalerErreur("Aucun prospect ne correspond aux critÃ¨res de sÃ©lection.");
+        signalerErreur("Aucun prospect ne correspond aux crità¨res de sélection.");
         return;
     }
 
-    // Extraire les remarques datÃ©es et les trier
+    // Extraire les remarques datées et les trier
     const chronologie = extraireChronologieNotes(prospects, ordre);
 
     console.log("\n========== CHRONOLOGIE DES PROSPECTS ==========");
 
     if (chronologie.length === 0) {
-        console.log("Aucune remarque datÃ©e n'a Ã©tÃ© trouvÃ©e.");
+        console.log("Aucune remarque datée n'a été trouvée.");
         console.log("===============================================");
         return;
     }
 
     if (ordre === "asc") {
-        console.log("\nOrdre : du plus ancien au plus rÃ©cent\n");
+        console.log("\nOrdre : du plus ancien au plus récent\n");
     } else {
-        console.log("\nOrdre : du plus rÃ©cent au plus ancien\n");
+        console.log("\nOrdre : du plus récent au plus ancien\n");
     }
 
-    // Afficher chaque Ã©vÃ©nement
+    // Afficher chaque événement
     for (const evenement of chronologie) {
         const p = evenement.prospect;
 
@@ -748,7 +748,7 @@ function afficherChronologie(fichier, ordre, domainesChoisis, texteProspect) {
     }
 
     console.log("===============================================");
-    console.log("Nombre d'Ã©vÃ©nements : " + chronologie.length);
+    console.log("Nombre d'événements : " + chronologie.length);
 }
 
 // Fonction principale du programme

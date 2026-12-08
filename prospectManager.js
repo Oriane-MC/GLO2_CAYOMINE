@@ -163,6 +163,11 @@ function obtenirDateDuJourFormatee(dateReference = new Date()) {
     return `${jour}/${mois}/${annee}`;
 }
 
+function estRemarqueConforme(remarque) {
+    const regexNote = /^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/([0-9]{2}) [-:] /;
+    return (remarque || "").split(";").map(n => n.trim()).filter(Boolean).every(n => regexNote.test(n));
+}
+
 /*
   Met en conformité ABNF le champ remarque d'une fiche (ajoute la date de référence aux notes libres)
   et dédoublonne les sous-notes identiques.
@@ -279,7 +284,7 @@ function fusionnerDoublons(uniques, groupesDoublons, listeArbitrages = [], dateD
         p.email,
         p.tel1,
         p.tel2,
-        normaliserRemarqueABNF(p.remarque, dateDuJour)
+        estRemarqueConforme(p.remarque) ? p.remarque : normaliserRemarqueABNF(p.remarque, dateDuJour)
     ));
 
     for (let i = 0; i < groupesDoublons.length; i++) {
