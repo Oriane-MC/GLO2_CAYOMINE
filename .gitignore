@@ -1,8 +1,3 @@
 node_modules
-baseProspectParser.test.js
-phoneNormalizer.test.js
-vCardExporter.test.js
-package-lock.json
-package.json
 # Fichiers générés automatiquement par le CLI
 /statistiques.html
